@@ -166,7 +166,14 @@
     this.dom.contextTitle.textContent='传送 · 选择落点';this.dom.contextText.textContent='点击蓝色空格，将'+target.name+'传送至该格。确认前不会消耗魔法。';
     this.setActions([{label:'取消传送',onClick:()=>{this.pendingWarp=null;this.enterActionMode();}}]);
   };
-  const boardClick=UP.onBoardClick,cancel=UP.cancelCurrent;
-  UP.onBoardClick=function(event){if(this.mode==='warp'&&this.pendingWarp){const c=this.eventToCell(event),p=this.pendingWarp;if(c&&p.cells.some(t=>t.x===c.x&&t.y===c.y))this.confirmSupport(p.caster,p.id,p.target,c);return;}return boardClick.call(this,event);};
+  const activateCell=UP.activateMapCell,cancel=UP.cancelCurrent;
+  UP.activateMapCell=function(cell,touch){
+    if(this.mode==='warp'&&this.pendingWarp){
+      const pending=this.pendingWarp;
+      if(!this.busy&&cell&&pending.cells.some(tile=>tile.x===cell.x&&tile.y===cell.y))this.confirmSupport(pending.caster,pending.id,pending.target,cell);
+      return;
+    }
+    return activateCell.call(this,cell,touch);
+  };
   UP.cancelCurrent=function(){if(this.mode==='warp'&&this.dom.overlayRoot.hidden){this.pendingWarp=null;this.enterActionMode();return;}return cancel.call(this);};
 })(window);

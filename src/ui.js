@@ -321,7 +321,7 @@
     bindEvents() {
       this.dom.board.addEventListener('click', (event) => this.onBoardClick(event));
       this.dom.board.addEventListener('pointermove', (event) => this.onPointerMove(event));
-      this.dom.board.addEventListener('pointerleave', () => this.onPointerLeave());
+      this.dom.board.addEventListener('pointerleave', (event) => this.onPointerLeave(event));
       this.dom.board.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         this.cancelCurrent();
@@ -340,6 +340,7 @@
       this.dom.saveBtn.addEventListener('click', () => this.saveGame());
       this.dom.loadBtn.addEventListener('click', () => this.askLoadGame());
       this.dom.helpBtn.addEventListener('click', () => this.showHelp());
+      document.getElementById('battle-guide-btn')?.addEventListener('click', () => this.showMissionGuide());
       this.dom.restartBtn.addEventListener('click', () => this.askRestart());
       const battleMenu = this.dom.battleMenu;
       if (battleMenu) {
@@ -358,7 +359,13 @@
       this.dom.zoomOutBtn.addEventListener('click', () => this.setZoom(this.zoom - this.zoomStep));
       this.dom.zoomResetBtn.addEventListener('click', () => this.setZoom(1));
       this.dom.boardViewport.addEventListener('wheel', (event) => {
-        if (!event.ctrlKey && !event.metaKey) return;
+        if (!event.ctrlKey && !event.metaKey) {
+          if (event.shiftKey && event.deltaY && !event.deltaX) {
+            event.preventDefault();
+            this.dom.boardViewport.scrollLeft += event.deltaY;
+          }
+          return;
+        }
         event.preventDefault();
         this.setZoom(this.zoom + (event.deltaY < 0 ? this.zoomStep : -this.zoomStep));
       }, { passive: false });
@@ -400,6 +407,7 @@
 
     onKeyDown(event) {
       if (event.ctrlKey || event.metaKey || event.altKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+      if (this.handleUnitSheetKey?.(event)) return;
       if ((document.getElementById('entry-screen') && !document.getElementById('entry-screen').hidden) ||
           (document.getElementById('retreat-screen') && !document.getElementById('retreat-screen').hidden) ||
           (document.getElementById('formation-screen') && !document.getElementById('formation-screen').hidden) ||
@@ -446,6 +454,14 @@
       }
 
       if (!this.dom.overlayRoot.hidden || this.cutinSkip) return;
+      if ((event.key === '[' || event.key === ']') && this.handleHudBrowse?.(event.key === '[' ? -1 : 1)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key.toLowerCase() === 'x' && !event.repeat) {
+        if (this.openUnitSheet?.()) event.preventDefault();
+        return;
+      }
       if (this.mode === 'attack' && !this.busy && (event.target === this.dom.board || event.target === document.body)) {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
@@ -459,6 +475,7 @@
           return;
         }
       }
+      if (this.handleMapKey?.(event)) return;
       if (/^[1-9]$/.test(event.key)) {
         const unit = this.game.units.filter((u) => u.side === 'player')[Number(event.key) - 1];
         if (unit) { event.preventDefault(); this.chooseParty(unit.id); }
@@ -594,32 +611,27 @@
       this.renderParty();
     }
 
-    /**
-     * 让 768×512 的大地图适配 24:16 的视口。
-     * 100% 时完整显示；放大后 Canvas 的 CSS 尺寸增大，由视口滚动查看，
-     * 不改动 Canvas 的内部坐标，因此点击换算和高亮完全不受影响。
-     */
+    /** 镜头铺满视口，未显示的地图区域可平移查看。 */
     layoutBoard() {
       const vp = this.dom.boardViewport;
       if (!vp) return;
       const frame = vp.parentElement;
-      if (document.getElementById('game-shell')) {
-        const aspect = this.renderer.logicalWidth / this.renderer.logicalHeight;
-        const width = [6,8,9,10,11,12,13].includes(this.game.stage)?Math.max(1,frame.clientWidth-2):Math.max(1, Math.min(frame.clientWidth - 2, (frame.clientHeight - 2) * aspect));
-        vp.style.width = width + 'px';
-        vp.style.height = ([6,8,9,10,11,12,13].includes(this.game.stage)?Math.max(1,frame.clientHeight-2):width/aspect) + 'px';
-      }
-      const baseW = vp.offsetWidth;
-      const baseH = [6,8,9,10,11,12,13].includes(this.game.stage)?baseW*this.renderer.logicalHeight/this.renderer.logicalWidth:vp.offsetHeight;
-      const zoomed = this.zoom > 1.001 || [6,8,9,10,11,12,13].includes(this.game.stage);
-      vp.classList.toggle('is-zoomed', zoomed);
-      if (zoomed) {
-        this.dom.board.style.width = Math.round(baseW * this.zoom) + 'px';
-        this.dom.board.style.height = Math.round(baseH * this.zoom) + 'px';
-      } else {
-        // 1× 时完全交给 CSS：画布恰好等于视口，不产生滚动条。
-        this.dom.board.style.width = '100%';
-        this.dom.board.style.height = '100%';
+      const viewportChanged = vp.clientWidth !== frame.clientWidth || vp.clientHeight !== frame.clientHeight;
+      const aspect = this.renderer.logicalWidth / this.renderer.logicalHeight;
+      const baseWidth = Math.max(frame.clientWidth, frame.clientHeight * aspect, 1);
+      vp.style.width = frame.clientWidth + 'px';
+      vp.style.height = frame.clientHeight + 'px';
+      vp.classList.add('is-zoomed');
+      this.dom.board.style.width = Math.ceil(baseWidth * this.zoom) + 'px';
+      this.dom.board.style.height = Math.ceil(baseWidth / aspect * this.zoom) + 'px';
+      if (this.cameraGame !== this.game) {
+        this.cameraGame = this.game;
+        vp.scrollLeft = vp.scrollTop = 0;
+        const lead = this.game.living('player')[0];
+        if (lead) this.revealCell(lead.x, lead.y);
+      } else if (viewportChanged) {
+        const focused = this.game.getUnit(this.activeId) || this.mapCursor;
+        if (focused) this.revealCell(focused.x, focused.y);
       }
       this.dom.zoomLevel.textContent = Math.round(this.zoom * 100) + '%';
       this.dom.zoomOutBtn.disabled = this.zoom <= this.zoomMin + 0.001;
@@ -629,7 +641,10 @@
 
     setZoom(value, preserveCenter) {
       const next = Math.max(this.zoomMin, Math.min(this.zoomMax, value));
-      if (Math.abs(next - this.zoom) < 0.001) return;
+      if (Math.abs(next - this.zoom) < 0.001) {
+        if (preserveCenter === false) this.layoutBoard();
+        return;
+      }
       const vp = this.dom.boardViewport;
       const keep = preserveCenter !== false;
       const oldW = this.dom.board.offsetWidth || 1;
@@ -644,6 +659,8 @@
           const newH = this.dom.board.offsetHeight || 1;
           vp.scrollLeft = Math.max(0, cx * newW - vp.clientWidth / 2);
           vp.scrollTop = Math.max(0, cy * newH - vp.clientHeight / 2);
+          const active = this.game.getUnit(this.activeId);
+          if (active) this.revealCell(active.x, active.y);
         });
       }
     }
@@ -651,7 +668,7 @@
     /** 选中/查看远处单位时，把格子滚进视口。仅影响镜头，不影响规则。 */
     revealCell(x, y) {
       const vp = this.dom.boardViewport;
-      if (!vp || this.zoom <= 1.001 && ![6,8,9,10,11,12,13].includes(this.game.stage)) return;
+      if (!vp) return;
       const cellW = this.dom.board.offsetWidth / this.game.map.cols;
       const cellH = this.dom.board.offsetHeight / this.game.map.rows;
       const projected = this.game.stage>=2 && MyGO.MapProjection
@@ -748,6 +765,7 @@
         moveTiles: this.mode === 'move' ? this.moveTiles : new Set(),
         attackTiles: this.mode === 'attack' ? this.attackTiles : new Set(),
         enemyThreatTiles: this.game.isPlayerPhase()?this.enemyThreatTiles:new Set(),
+        peekThreatTiles: !this.busy && (this.mode === 'idle' || this.mode === 'move') ? this.peekThreatTiles : undefined,
         targetIds: this.mode === 'attack' ? this.targetIds : new Set(),
         path: this.mode === 'move' ? this.previewPath : [],
         actionableIds: actionable
@@ -757,38 +775,48 @@
     }
 
     onPointerMove(event) {
-      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
-      const cell = this.eventToCell(event);
+      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase() || event.pointerType === 'touch') return;
+      this.focusMapCell(this.eventToCell(event, true));
+    }
+
+    focusMapCell(cell, previewAttack = true) {
+      this.mapCursor = cell;
       this.renderTerrainReadout(cell);
-      if (!cell) return;
-      if (this.mode === 'attack' && event.pointerType !== 'touch') {
-        const target = this.game.unitAt(cell.x, cell.y);
+      const target = cell && this.game.unitAt(cell.x, cell.y);
+      this.renderMapPeek?.(target);
+      if (this.mode === 'attack' && previewAttack) {
         if (target && this.targetIds.has(target.id) && this.hoveredTargetId !== target.id) this.showHoverForecast(target);
       }
-      if (this.mode !== 'move') return;
-      const key = Grid.key(cell.x, cell.y);
+      const key = cell && Grid.key(cell.x, cell.y);
       if (key !== this.hoverKey) {
         this.hoverKey = key;
-        const record = this.reachable?.get(key);
-        this.previewPath = record?.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
-        this.setView();
+        if (this.mode === 'move') {
+          const record = this.reachable?.get(key);
+          this.previewPath = record?.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
+          this.setView();
+        } else if (this.mode === 'idle' || this.mode === 'warp') {
+          this.renderer.setView({ ...this.renderer.view, hoverKey: key });
+        }
       }
     }
 
-    onPointerLeave() {
-      this.hoverKey = null;
-      this.previewPath = [];
-      if (this.mode === 'move') this.setView();
+    onPointerLeave(event) {
+      if (this.unitSheet?.hidden === false || event?.pointerType === 'touch' || event?.relatedTarget?.closest?.('#unit-peek')) return;
+      this.focusMapCell(null);
     }
 
-    eventToCell(event) {
+    eventToCell(event, gridOnly = false) {
       const rect = this.dom.board.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const shell = document.getElementById('game-shell');
       const rotated = !!shell && shell.dataset.rotated === 'true';
       const cell = MyGO.Viewport.pointToCell(rect, event.clientX, event.clientY, this.game.map.cols, this.game.map.rows,
         rotated, this.game.stage >= 2 ? this.renderer.projection : null);
-      if (this.mode === 'attack' && cell && this.targetIds.has(this.game.unitAt(cell.x, cell.y)?.id)) return cell;
+      if (gridOnly) return cell;
+      if (cell) {
+        const unit = this.game.unitAt(cell.x, cell.y);
+        if (unit && (this.mode === 'idle' && this.game.isUnitVisible(unit) || this.mode === 'attack' && this.targetIds.has(unit.id))) return cell;
+      }
       if(this.renderer.pickProjectedUnit && (this.mode==='idle'||this.mode==='attack')){
         const nx=rotated?(event.clientY-rect.top)/rect.height:(event.clientX-rect.left)/rect.width;
         const ny=rotated?(rect.left+rect.width-event.clientX)/rect.width:(event.clientY-rect.top)/rect.height;
@@ -803,10 +831,14 @@
      * ============================================================ */
 
     onBoardClick(event) {
-      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
       const cell = this.eventToCell(event);
-      if (!cell) return;
-      this.renderTerrainReadout(cell);
+      const touch = event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents;
+      this.activateMapCell(cell, touch);
+    }
+
+    activateMapCell(cell, touch = false) {
+      if (!cell || this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
+      if (this.dom.board) this.focusMapCell(cell, false);
       if(this.game.stage===4&&!this.game.isVisible(cell.x,cell.y)){
         this.showToast('这里还没有被照亮。靠近路灯，在行动菜单中点亮它。','info',2300);return;
       }
@@ -852,7 +884,7 @@
 
       if (this.mode === 'attack') {
         if (unit && this.targetIds.has(unit.id)) {
-          if ((event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) && this.hoveredTargetId !== unit.id) {
+          if (touch && this.hoveredTargetId !== unit.id) {
             this.showHoverForecast(unit);
           } else {
             this.playerAttack(unit);
@@ -869,6 +901,7 @@
       this.attackWeaponId = null;
       this.inspectedId = null;
       this.origin = { x: unit.x, y: unit.y };
+      this.mapCursor = { ...this.origin };
       this.moved = false;
       this.mode = 'move';
       this.actionTargets = [];
@@ -886,6 +919,7 @@
       this.renderUnitInfo(unit);
       this.renderMoveSide();
       this.renderTerrainReadout(unit);
+      this.renderMapPeek?.(unit);
       this.revealCell(unit.x, unit.y);
     }
 
@@ -1044,6 +1078,8 @@
       this.hoverKey = null;
       this.hoveredTargetId = null;
       this.inspectedId = null;
+      this.mapCursor = null;
+      this.renderMapPeek?.(null);
       this.renderTerrainReadout(null);
       this.setView();
       if (!opts.silent) this.renderIdleInfo();
@@ -1055,14 +1091,18 @@
 
     drawPortrait(canvas, unit, options) {
       const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 32, 32);
+      const { width, height } = canvas;
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = '#ded9cb';
-      ctx.fillRect(0, 0, 32, 32);
+      if (!options?.transparent) {
+        ctx.fillStyle = '#ded9cb';
+        ctx.fillRect(0, 0, width, height);
+      }
       if (unit) {
-        const drawn = MyGO.Characters && MyGO.Characters.drawPortrait(ctx, unit.id, 0, 0, 32, 32, { head: true });
+        const drawn = MyGO.Characters && MyGO.Characters.drawPortrait(ctx, unit.id, 0, 0, width, height, { head: options?.head ?? true });
         if (!drawn) {
-          MyGO.Assets.drawUnit(ctx, unit, 0, 0, 32, {
+          const size = Math.min(width, height);
+          MyGO.Assets.drawUnit(ctx, unit, (width-size)/2, height-size, size, {
             portrait: true,
             noFlip: true,
             static: true,
@@ -1323,12 +1363,30 @@
       const target = targets[index];
       if (target.id !== this.hoveredTargetId) this.showHoverForecast(target);
       this.revealCell(target.x, target.y);
-      this.renderTerrainReadout(target);
+      this.focusMapCell({ x: target.x, y: target.y }, false);
     }
 
     confirmAttackTarget() {
       if (this.mode !== 'attack' || !this.targetIds.has(this.hoveredTargetId)) return;
       this.playerAttack(this.game.getUnit(this.hoveredTargetId));
+    }
+
+    forecastWeapons(target) {
+      const unit = this.game.getUnit(this.activeId);
+      if (this.mode !== 'attack' || !unit || !target || MyGO.Mastery?.selectedArt(unit)) return [];
+      return this.game.getAttackOptions(unit).filter(option => option.targets.some(enemy => enemy.id === target.id));
+    }
+
+    cycleForecastWeapon(direction) {
+      if (this.busy) return false;
+      const target = this.game.getUnit(this.hoveredTargetId);
+      const options = this.forecastWeapons(target);
+      if (options.length < 2) return false;
+      const index = options.findIndex(option => option.id === this.getAttackUnit().weapon.id);
+      const next = options[(Math.max(0,index) + direction + options.length) % options.length];
+      this.enterAttackMode(next.id);
+      this.showHoverForecast(target);
+      return true;
     }
 
     showHoverForecast(target) {
@@ -1341,28 +1399,67 @@
         return;
       }
       this.hoveredTargetId = target.id;
-      const damageText = id => {
-        const values = preview.order.filter(strike => strike.attackerId === id).map(strike => strike.damage);
-        if (new Set(values).size > 1) return values.join(' → ');
-        return values.length > 1 ? values[0] + ' ×' + values.length : String(values[0] ?? 0);
+      const units = new Map([[active.id,active],[target.id,target]]);
+      const hp = new Map([[active.id,active.hp],[target.id,target.hp]]);
+      const attempts = new Map([[active.id,0],[target.id,0]]);
+      const stepNames = { attack:'首击', counter:'反击', followup:'追击', combo:'连击', 'combat-art':'战技连击' };
+      let stopped = false;
+      const steps = preview.order.map((strike,index) => {
+        const initiates = strike.attackerId === active.id;
+        const stats = initiates ? preview : preview.counter;
+        const receiver = units.get(strike.defenderId);
+        const conditional = !!strike.resourceConditional;
+        const omitted = stopped;
+        if (!omitted && !conditional) {
+          attempts.set(strike.attackerId,attempts.get(strike.attackerId)+1);
+          if (stats.hit > 0) {
+            const floor = receiver.hpFloor || 0;
+            hp.set(receiver.id,Math.max(floor,hp.get(receiver.id)-strike.damage));
+            stopped = strike.damage > 0 && hp.get(receiver.id) === floor;
+          }
+        }
+        return '<li class="forecast-step" data-side="' + (initiates?'player':'enemy') + '" data-damage="' + strike.damage +
+          '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
+          (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] + (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
+          '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
+      }).join('');
+      const canSwitch = this.forecastWeapons(target).length > 1;
+      const row = (unit, side, stats) => {
+        const { weapon } = unit;
+        const art = stats?.combatArtId && MyGO.Mastery?.arts[stats.combatArtId];
+        const left = weapon.kind === 'spell' ? unit.spellUses?.[weapon.id] :
+          unit.inventory?.filter(item => item.id === weapon.id).reduce((total,item) => total + item.uses,0);
+        const spent = unit.trainingPractice ? 0 : art && attempts.get(unit.id) ? art.cost : attempts.get(unit.id);
+        const after = hp.get(unit.id);
+        const percent = value => 100 * value / Math.max(1,unit.maxHp);
+        const switcher = (direction, label, glyph) => '<button type="button" class="forecast-switch" data-forecast-switch="' +
+          direction + '" aria-label="' + label + '" title="' + label + '">' + glyph + '</button>';
+        return '<section class="forecast-row" data-side="' + side + '"><div class="forecast-identity"><canvas width="128" height="128" data-forecast-portrait="' +
+          side + '" aria-hidden="true"></canvas><div><span class="forecast-role">' + (side==='player'?'我方发起':'敌方应战') +
+          '</span><strong>' + esc(unit.name) + '</strong><small>' + esc(unit.className) + ' · Lv.' + unit.level + '</small></div></div>' +
+          '<div class="forecast-weapon">' + (side==='player'&&canSwitch?switcher(-1,'上一种可用武器','‹'):'') +
+          '<strong>' + esc(stats?.weaponName || weapon.name) + '</strong>' +
+          (side==='player'&&canSwitch?switcher(1,'下一种可用武器','›'):'') + '</div>' +
+          (stats && Number.isFinite(left) && weapon.kind!=='unarmed' ? '<p class="forecast-resource">' + (weapon.kind==='spell'?'次数':'耐久') +
+            ' <b>' + left + ' → ' + Math.max(0,left-spent) + '</b></p>' : !stats ?
+            '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>' : '') +
+          '<div class="forecast-health">HP <span>' + unit.hp + '</span><i aria-hidden="true">→</i><b data-projected-hp="' + after + '">' + after + '</b></div>' +
+          '<div class="forecast-meter" aria-hidden="true"><i style="width:' + percent(unit.hp) + '%"></i><b style="width:' + percent(after) + '%"></b></div></section>';
       };
-      const forecastRow = (unit, side, label, stats) =>
-        '<section class="forecast-row" data-side="' + side + '"><header><span>' + label + '</span><strong>' + esc(unit.name) +
-        '</strong><span>HP <b>' + unit.hp + '/' + unit.maxHp + '</b></span></header>' +
-        (stats ? '<div class="forecast-weapon">' + esc(unit.weapon.name) + '</div>' +
-          '<dl class="forecast-values"><div><dt>伤害</dt><dd>' + damageText(unit.id) + '</dd></div>' +
-          '<div><dt>命中</dt><dd>' + stats.hit + '%</dd></div><div><dt>暴击</dt><dd>' + stats.crit + '%</dd></div></dl>'
-          : '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>') + '</section>';
-      const strikeOrder = preview.order.map(s => (s.attackerId === active.id ? '我方' : '敌方') +
-          (s.kind === 'counter' ? '反击' : s.kind === 'followup' ? '追击' : '首击')+(s.resourceConditional?'（须触发幸运女孩保留次数）':'')).join(' → ') +
-        '。任一方被击倒，后续攻击取消。';
-      this.dom.contextText.innerHTML = '<div class="combat-forecast">' +
-        forecastRow(active, 'player', '攻击', preview) +
-        forecastRow(target, 'enemy', '反击', preview.canCounter ? preview.counter : null) +
-        infoFold('交战细节', '<p>' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) + ' · 地形闪避 +' +
-          preview.terrainAvoid + '</p><p>攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed + '</p><p>' +
-          strikeOrder + '</p>' + (preview.counter?.critAfterDodge !== undefined ? '<p>闪避触发后反击暴击 ' + preview.counter.critAfterDodge + '%</p>' : '')) +
-        '</div>';
+      this.dom.contextText.innerHTML = '<div class="combat-forecast">' + row(active,'player',preview) +
+        '<section class="forecast-sequence" aria-label="交战顺序"><div class="forecast-table-head"><span></span><span>出手顺序</span><span>伤害</span><span>命中</span><span>暴击</span></div>' +
+        '<ol>' + steps + '</ol><div class="forecast-assumption">HP 按预计普通命中演算</div>' +
+        infoFold('交战细节', '<p>' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) + ' · 地形闪避 +' + preview.terrainAvoid +
+          '</p><p>攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed +
+          '。条件出手取决于次数保留等效果。预计 HP 使用表内的基础伤害。</p>' +
+          (preview.counter?.critAfterDodge !== undefined ? '<p>闪避触发后反击暴击 ' + preview.counter.critAfterDodge + '%</p>' : '')) +
+        '</section>' + row(target,'enemy',preview.counter) + '</div>';
+      for (const canvas of this.dom.contextText.querySelectorAll?.('[data-forecast-portrait]') || []) {
+        this.drawPortrait(canvas,canvas.dataset.forecastPortrait==='player'?active:target,{ transparent:true });
+      }
+      for (const button of this.dom.contextText.querySelectorAll?.('[data-forecast-switch]') || []) {
+        button.addEventListener('click', () => this.cycleForecastWeapon(Number(button.dataset.forecastSwitch)));
+      }
       const confirm = this.dom.actionButtons?.querySelector('.confirm-attack');
       if (confirm) confirm.disabled = false;
       if (this.renderer) this.setView();
@@ -1383,12 +1480,19 @@
       this.drawTerrainPortrait(this.dom.infoPortrait, 'plain');
       this.dom.infoName.textContent = this.game.mission.mapName;
       this.dom.infoTags.innerHTML = '';
+      this.dom.infoBody.innerHTML = this.missionGuideMarkup();
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
+      this.setActions([]);
+    }
+
+    missionGuideMarkup(expanded = false) {
       const open = this.game.gateOpen;
       const steps = this.game.isTraining?[
         ['双人演练','前进接近史莱姆，利用柱子和休憩据点分散围攻。'],
         ['职业经验 ×'+this.game.masteryMultiplier,'每次交战按 '+this.game.masteryMultiplier+' 倍职业经验结算，途中不获得等级经验。'],
         ['清除全部史莱姆','完成后两位同伴各领取一次同级击破的等级经验；两位都倒下则提前结束。']
-      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进。绿色十字地砖回合开始回复20%生命，蓝色羽纹地砖使地面单位闪避＋20；利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。右上角显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败；右上角显示剩余敌人。']]:this.game.stage===6?[
+      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进。绿色十字地砖回合开始回复20%生命，蓝色羽纹地砖使地面单位闪避＋20；利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。任务栏显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败。任务栏显示剩余敌人。']]:this.game.stage===6?[
         ['沿中央林荫道向北','从南部中央出发，穿过池塘、长椅与花圃，到达十八盏宫廷立灯围绕的王座。滚轮或触摸拖动纵向查看地图，点击同伴自动跟随。'],
         ['防备暗幕召唤','推进越过四个区段后，敌方阶段每轮最多召唤一波，混合普通兵、重装和天马。新援军当轮不行动。'],
         ['保持队形并应对兵种','援军会在队伍附近出现。用弓防空、用魔法破甲，保护后排并利用休憩据点恢复。'],
@@ -1425,17 +1529,27 @@
       const bells = this.game.stage===2?'<div class="bell-directory">'+this.game.mission.bells.map((b,i)=>
           '<button type="button" data-bell-focus="'+b.id+'">'+(this.game.awakenedBells.includes(b.id)?'✓ ':'')+(i+1)+' · '+esc(b.name)+
           ' <small>'+columnLabel(b.x)+(b.y+1)+'</small></button>').join('')+'</div>':'';
-      this.dom.infoBody.innerHTML = infoFold('作战指引', fullObjective + route) +
+      return (expanded ? fullObjective + route : infoFold('作战指引', fullObjective + route)) +
         (bells ? infoFold('星铃位置', bells) : '');
-      if(this.game.stage===2)this.dom.infoBody.querySelectorAll('[data-bell-focus]').forEach(button=>button.addEventListener('click',()=>{
-        const b=this.game.mission.bells.find(b=>b.id===button.dataset.bellFocus);
-        this.revealCell(b.x,b.y);this.renderTerrainInfo(b.x,b.y);
-      }));
-      this.dom.contextTitle.textContent = '';
-      this.dom.contextText.textContent = '';
-      this.setActions(this.game.stage === 3 ? [
-        { label: '查看救援目标 · 仁菜', onClick: () => this.inspectUnit(this.game.getUnit('nina')) }
-      ] : []);
+    }
+
+    showMissionGuide() {
+      if (this.busy || this.chapterOpen) return;
+      const rescue = this.game.stage === 3 && !this.game.ninaLost
+        ? '<button class="modal-btn" type="button" data-rescue-focus>定位仁菜</button>' : '';
+      this.openOverlay('<h2 class="modal-title" id="overlay-title">作战指引</h2>' + this.missionGuideMarkup(true) +
+        '<div class="modal-actions">' + rescue + '<button class="modal-btn primary" type="button" data-overlay-close>返回战场</button></div>', '', true);
+      this.dom.overlayCard.querySelectorAll('[data-bell-focus],[data-rescue-focus]').forEach(button => {
+        button.addEventListener('click', () => {
+          const cell = button.hasAttribute('data-rescue-focus') ? this.game.getUnit('nina') :
+            this.game.mission.bells.find(bell => bell.id === button.dataset.bellFocus);
+          if (!cell) return;
+          this.closeOverlay();
+          this.revealCell(cell.x, cell.y);
+          this.focusMapCell({ x: cell.x, y: cell.y }, false);
+          if (this.mode === 'idle' && button.hasAttribute('data-bell-focus')) this.renderTerrainInfo(cell.x, cell.y);
+        });
+      });
     }
 
     renderEnemyPhaseInfo() {
@@ -1698,13 +1812,54 @@
       const leveled=reports.filter(r=>r.levels.length||r.mastery?.unlocked?.length);
       if(!leveled.length)return;
       this.updateAll();
-      await new Promise(resolve=>{
-        this.openOverlay('<div class="modal-kicker">LEVEL UP / GROWTH</div><h2 class="modal-title" id="overlay-title">成长的足迹</h2>'+
-          leveled.map(r=>'<section class="growth-level"><h3>'+esc(r.name)+' <span>'+(r.levels.length?'Lv.'+r.before.level+' → Lv.'+r.after.level:'职业专精达成')+'</span></h3><p>经验 +'+r.gained+' · '+(r.after.level>=99?'已达最高等级':r.after.exp+' / '+r.after.required+' EXP')+'</p>'+(r.mastery?.unlocked?.length?'<div class="mastery-unlock"><h4>'+esc(r.mastery.className)+' · 职业经验 '+r.mastery.xp+'/'+r.mastery.required+'</h4>'+r.mastery.unlocked.map(id=>{const skill=MyGO.Mastery.abilities[id]||MyGO.Mastery.arts[id];return '<p><strong>习得 '+esc(skill.name)+'</strong> · '+(skill.kind==='art'?'战技'+(skill.exclusive?' · 职业限定':''):(r.mastery.autoEquipped.includes(id)?'已自动装备':'技能栏已满，请到职业专精页装备'))+'<br>'+esc(skill.description)+'</p>';}).join('')+'</div>':'')+
-            r.levels.map(l=>'<div class="growth-level-grid">'+MyGO.GrowthData.keys.map(k=>'<div class="'+(l.after[k]>l.before[k]?'is-up':'')+'"><span>'+MyGO.GrowthData.labels[k]+'</span><strong>'+l.before[k]+' → '+l.after[k]+'</strong><b>'+(l.after[k]!==l.before[k]?'+'+(l.after[k]-l.before[k]):'—')+'</b></div>').join('')+'</div>'+(l.awakened?'<p class="learned-spells-notice">'+(l.awakened.slot===0?'通用天赋':'个人天赋'+(l.awakened.slot||1))+'觉醒：'+esc(l.awakened.name)+' · '+esc(l.awakened.description)+'</p>':'')+(l.learned?.length?'<p class="learned-spells-notice">新习得：'+l.learned.map(id=>esc(MyGO.Magic.get(id).name)).join('、')+'</p>':'')).join('')+'</section>').join('')+
-          '<p class="modal-sub">成长与职业专精奖励已记录，会随存档与跨章保留。</p><div class="modal-actions"><button class="modal-btn primary" data-confirm>继续前行</button></div>','growth-modal',false);
-        this.confirmHandler=resolve;
-      });
+      const pages = leveled.flatMap(report => (report.levels.length ? report.levels : [null]).map((level,index,levels) => ({
+        report, level, mastery:index===levels.length-1?report.mastery:null
+      })));
+      for (const [index,{ report,level,mastery }] of pages.entries()) {
+        const unit = this.game.getUnit(report.unitId);
+        if (this.dom?.boardViewport && !unit.dead) this.revealCell(unit.x,unit.y);
+        const stats = level ? '<dl class="growth-map-stats">' + MyGO.GrowthData.keys.map((key,position) => {
+          const previous = level.before[key];
+          const updated = level.after[key];
+          const gain = updated - previous;
+          return '<div' + (gain ? ' class="is-up"' : '') + ' style="--growth-delay:' + (195 + position * 132) + 'ms">' +
+            '<dt>' + MyGO.GrowthData.labels[key] + '</dt><dd class="growth-value">' +
+            (gain ? '<span class="growth-before" aria-hidden="true">' + previous + '</span>' : '') +
+            '<span class="growth-after">' + updated + '</span></dd><dd class="growth-change">' + (gain ? '+' + gain : '') + '</dd></div>';
+        }).join('') + '</dl>' : '';
+        const awakenings = level?.awakenings || (level?.awakened?[level.awakened]:[]);
+        const perks = awakenings.map(talent => '<p><strong>' +
+          (talent.slot === 0 ? '通用天赋觉醒' : '个人天赋' + talent.slot + '觉醒') + ' · ' + esc(talent.name) + '</strong> ' +
+          esc(talent.description) + '</p>').join('') + (level?.learned?.length ?
+          '<p><strong>习得魔法</strong> ' + level.learned.map(id=>esc(MyGO.Magic.get(id).name)).join('、') + '</p>' : '');
+        const masteryDetails = mastery?.unlocked?.length ? '<section class="growth-map-unlocks"><h3>' +
+          esc(mastery.className) + ' · 职业专精</h3>' + mastery.unlocked.map(id => {
+            const skill = MyGO.Mastery.abilities[id] || MyGO.Mastery.arts[id];
+            const status = skill.kind === 'art' ? (skill.exclusive ? '职业限定战技' : '战技') :
+              mastery.autoEquipped?.includes(id) ? '已自动装备' : '可在职业专精页装备';
+            return '<p><strong>' + esc(skill.name) + ' · ' + status + '</strong> ' + esc(skill.description) + '</p>';
+          }).join('') + '</section>' : '';
+        await new Promise(resolve => {
+          this.openOverlay('<div class="growth-map-hero"><canvas width="400" height="460" data-growth-portrait aria-hidden="true"></canvas>' +
+            '<div class="growth-map-level">' + (level ? '<span class="growth-halo" aria-hidden="true"></span>' : '') +
+            '<h2 id="overlay-title">成长的足迹</h2>' +
+            (level ? '<span class="growth-level-label" aria-hidden="true">LEVEL UP</span><strong><span>Lv.</span> ' +
+              level.level + '</strong><small>Lv.' + (level.level-1) + ' → Lv.' + level.level + '</small>' :
+              '<strong class="growth-mastery-title">职业专精达成</strong>') + '</div></div>' +
+            '<section class="growth-map-data"><header><strong>' + esc(report.name) + '</strong><span>' + esc(unit.className) + '</span></header>' +
+            '<div class="growth-map-data-body">' + stats + (perks ? '<div class="growth-map-unlocks">' + perks + '</div>' : '') +
+            masteryDetails + '</div></section>' +
+            '<footer class="growth-map-footer"><div><strong>' + esc(report.name) + '</strong><small>经验 +' + report.gained + '</small></div>' +
+            (unit.quote ? '<blockquote>“' + esc(unit.quote) + '”</blockquote>' : '') +
+            '<button class="modal-btn primary" type="button" data-confirm>' + (index<pages.length-1?'下一页':'继续') + '</button></footer>',
+            'growth-modal growth-map-scene',false);
+          const card = this.dom?.overlayCard;
+          const portrait = card?.querySelector('[data-growth-portrait]');
+          if (portrait) this.drawPortrait(portrait,unit,{head:false,transparent:true});
+          card?.querySelector('[data-confirm]')?.focus({preventScroll:true});
+          this.confirmHandler=resolve;
+        });
+      }
       for(const report of leveled)await this.showLearnedSpells(this.game.getUnit(report.unitId),report.levels);
     }
 
@@ -1988,6 +2143,7 @@
     canAutoEndTurn() {
       return !this.busy && !this.chapterOpen && !this.endShown && this.mode === 'idle' &&
         !this.game.retreat &&
+        this.unitSheet?.hidden !== false &&
         this.dom.overlayRoot?.hidden !== false && this.dom.chapterIntro?.hidden !== false &&
         !(MyGO.entry?.ui === this && !MyGO.entry.dom.root.hidden) &&
         this.game.isPlayerPhase() && !this.game.isOver() && this.game.allPlayerActed();
@@ -2267,7 +2423,7 @@
     showHelp() {
       if (this.busy) return;
       const topics = [
-        ['操作与快捷键', '1–9 选择左侧对应的同行者。Esc 或右键返回，E 结束回合，G 切换网格，F 切换全屏，Ctrl + 滚轮缩放。选攻击目标时用 ← / → 切换，Enter 出手。交战后也可按 Enter 确认结算。'],
+        ['操作与快捷键', '指向角色格可查看速览，按 X 打开全屏角色详情。方向键移动光标，Enter 确认，Esc 或右键返回。手柄用十字键或左摇杆移动，A 确认、B 返回、X 详情。1–9 选择底部同行者，E 结束回合，G 切换网格，F 切换全屏。Ctrl + 滚轮缩放，按住鼠标中键拖动地图。'],
         ['地图与移动', '蓝格为可停留的移动落点，点自己可原地行动。敌方阻挡通行，友军可穿过。指向格子可看移动消耗与加成，点击空格可展开地形说明。'],
         ['敌方攻击覆盖', '我方阶段点敌人，以橙格查看其移动后可攻击的范围。再次点同一敌人关闭，点其他敌人切换。'],
         ['攻击与反击', '选择武器后，红框标出可攻击的敌人。鼠标悬停查看预告，点击目标出手。触屏首次点目标查看预告，再点同一目标或按「确认攻击」出手。守方存活且武器射程覆盖时自动反击，即使守方已行动或首击落空。攻速高出至少 4 的一方可追击。任一方被击倒后，后续攻击取消。'],

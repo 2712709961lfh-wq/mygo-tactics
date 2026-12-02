@@ -71,7 +71,9 @@ test('拳拳到肉逐击累积，预告显示四段递增，预演不改真实�
   const hp=e.hp;g.applyCombat(r);assert.equal(e.hp,hp-(base*4+6));assert.equal(a.talentAttackCount,4);
   assert.throws(()=>g.applyCombat(r),/已结算/);assert.equal(a.talentAttackCount,4);
   const ui=Object.create(M.UI.prototype);Object.assign(ui,{game:g,getAttackUnit:()=>a,dom:{contextTitle:{},contextText:{}}});
-  ui.showHoverForecast(e);assert(ui.dom.contextText.innerHTML.includes([base+4,base+5,base+6,base+7].join(' → ')));
+  ui.showHoverForecast(e);
+  const damageRows=Array.from(ui.dom.contextText.innerHTML.matchAll(/data-side="player" data-damage="(\d+)"/g),m=>Number(m[1]));
+  assert.deepEqual(damageRows,[base+4,base+5,base+6,base+7]);
 });
 
 test('拳拳到肉包括落空和反击，跨敌我阶段累积，新回合清零且不由再行动清零',()=>{

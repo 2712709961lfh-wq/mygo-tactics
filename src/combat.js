@@ -113,6 +113,19 @@
   function dexOf(u){return (u.dex||0)+(MyGO.Talents?.dexBonus(u)||0)+(MyGO.Mastery?.bonus(u,'dex')||0);}
   function hitOf(u,context={},foe){return (u.weapon.absoluteHit?(u.weapon.damageType==='magic'?Math.floor((dexOf(u)+(u.lck||0)+(MyGO.Mastery?.bonus(u,'lck')||0))/2):dexOf(u)):(u.hit||0)+(MyGO.Talents?.dexBonus(u)||0))+(u.weapon.hit||0)+(u.gear?.hit||0)+(MyGO.Talents?.hitBonus(u,context,foe)||0)+(MyGO.Mastery?.bonus(u,'hit',context,foe)||0);}
 
+  function attackStatOf(unit, map, magic, context) {
+    return magic ? (unit.mag || 0) + (MyGO.Mastery?.bonus(unit,'mag',context) || 0) : strOf(unit,map,context);
+  }
+
+  function attackModifier(unit, magic) {
+    return (unit.atkMod || 0) + (unit.weapon.atkMod || 0) + (magic ? unit.gear?.magic || 0 : 0);
+  }
+
+  function baseAttackOf(unit, map) {
+    const magic = damageTypeOf(unit.weapon) === 'magic';
+    return attackStatOf(unit,map,magic,{}) + (unit.weapon.might || 0) + attackModifier(unit,magic);
+  }
+
   function counterReason(attacker, defender) {
     if (!defender || defender.dead || defender.hp <= 0) return '单位已被击倒';
     if (!defender.weapon || !MyGO.Inventory.usable(defender)) return defender.status?.silence?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
@@ -233,8 +246,8 @@
 
     // ② 攻击力：对应属性 + 武器威力 + 技能/骑士团等固定修正。
     //    当前角色 atkMod 均为 0，后续加技能时直接写入该字段即可。
-    const atkStat = magic ? (attacker.mag || 0)+(MyGO.Mastery?.bonus(attacker,'mag',context)||0) : strOf(attacker,map,context);
-    const attackMod = (attacker.atkMod || 0) + (aw.atkMod || 0) + (magic ? attacker.gear?.magic||0 : 0);
+    const atkStat = attackStatOf(attacker,map,magic,context);
+    const attackMod = attackModifier(attacker,magic);
     const attack = atkStat + weaponPower + attackMod;
 
     // ③ 防守：物理吃守备和山地，魔法只吃魔防。
@@ -345,6 +358,7 @@
     strOf,
     speedOf,
     hitOf,
+    baseAttackOf,
     clamp,
     triangleAgainst,
     triangleLabel,

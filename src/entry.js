@@ -156,7 +156,6 @@
           this.ui.showToast('回到战场。', 'info', 1300);
         } else {
           this.ui.showBanner('第 ' + game.turn + ' 回合', '我方行动 · PLAYER PHASE', 1500);
-          this.ui.showToast('点击我方单位开始行动。', 'success', 1700);
         }
       });
     }

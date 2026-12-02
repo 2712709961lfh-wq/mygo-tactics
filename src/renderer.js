@@ -47,6 +47,7 @@
         moveTiles: new Set(),
         attackTiles: new Set(),
         enemyThreatTiles: new Set(),
+        peekThreatTiles: new Set(),
         targetIds: new Set(),
         path: [],
         actionableIds: new Set()
@@ -247,6 +248,7 @@
         moveTiles: view.moveTiles || new Set(),
         attackTiles: view.attackTiles || new Set(),
         enemyThreatTiles: view.enemyThreatTiles || new Set(),
+        peekThreatTiles: view.peekThreatTiles || new Set(),
         targetIds: view.targetIds || new Set(),
         path: view.path || [],
         actionableIds: view.actionableIds || new Set()
@@ -801,9 +803,22 @@
       if (!this.view.hoverKey) return;
       const [x, y] = this.view.hoverKey.split(',').map(Number);
       if (x < 0 || y < 0 || x >= this.game.map.cols || y >= this.game.map.rows) return;
-      this.ctx.strokeStyle = 'rgba(235, 244, 255, 0.74)';
-      this.ctx.lineWidth = 1;
-      this.ctx.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+      const ctx = this.ctx, left = x * TILE + 2, top = y * TILE + 2;
+      const right = left + TILE - 4, bottom = top + TILE - 4, arm = 7;
+      ctx.save();
+      ctx.beginPath();
+      for (const [px,py,dx,dy] of [[left,top,1,1],[right,top,-1,1],[right,bottom,-1,-1],[left,bottom,1,-1]]) {
+        ctx.moveTo(px + dx * arm, py);
+        ctx.lineTo(px, py);
+        ctx.lineTo(px, py + dy * arm);
+      }
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#1c2735';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff0b6';
+      ctx.stroke();
+      ctx.restore();
     }
 
     _drawFlashes(now) {
@@ -872,6 +887,7 @@
       if(this.game.stage>=4)art.drawLights(ctx,v,this.game);
       ctx.save();P.apply(ctx,v);
       this._drawRange(this.view.enemyThreatTiles,'rgba(245,143,60,.24)','rgba(255,185,103,.7)');
+      this._drawRange(this.view.peekThreatTiles,'rgba(209,63,97,.25)','rgba(247,137,159,.65)');
       if(this.view.mode==='move')this._drawRange(this.view.moveTiles,'rgba(59,170,255,.24)','rgba(133,219,255,.68)');
       if(this.view.mode==='attack')this._drawRange(this.view.attackTiles,'rgba(255,69,105,.24)','rgba(255,130,157,.65)');
       this._drawGrid();this._drawPath();this._drawHover();this._drawFlashes(now);
@@ -992,6 +1008,7 @@
 
       // 范围高亮在单位下方
       this._drawRange(this.view.enemyThreatTiles,'rgba(245,143,60,.24)','rgba(255,185,103,.7)');
+      this._drawRange(this.view.peekThreatTiles,'rgba(209,63,97,.25)','rgba(247,137,159,.65)');
       if (this.view.mode === 'move') {
         this._drawRange(this.view.moveTiles, 'rgba(67, 164, 255, 0.20)', 'rgba(103, 199, 255, 0.42)');
       } else if (this.view.mode === 'attack') {

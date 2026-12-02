@@ -25,6 +25,8 @@
     const size = measure(global.innerWidth, global.innerHeight);
     root.style.setProperty('--ui-scale', size.scale);
     root.style.setProperty('--ui-rotation', size.rotated ? '90deg' : '0deg');
+    root.style.setProperty('--battle-width', (size.rotated ? global.innerHeight : global.innerWidth) / size.scale + 'px');
+    root.style.setProperty('--battle-height', (size.rotated ? global.innerWidth : global.innerHeight) / size.scale + 'px');
     root.dataset.rotated = String(size.rotated);
   }
   MyGO.Viewport = { measure, pointToCell, fit };

@@ -93,6 +93,6 @@ test('角色资料展示10级通用天赋及状态，原个人天赋编号不变
 (async()=>{
   const g=game(),u=g.getUnit('tomori');level(u,9);const r=G.award(u,G.required(9)-u.exp),ui=Object.create(M.UI.prototype);let html='';
   Object.assign(ui,{game:g,renderer:{floatText(){}},updateAll(){},openOverlay(s){html=s;}});
-  const pending=ui.showGrowthResults([r]);assert(html.includes('通用天赋觉醒：掌握战斗'));assert(!html.includes('个人天赋1觉醒：掌握战斗'));
+  const pending=ui.showGrowthResults([r]);assert(html.includes('通用天赋觉醒 · 掌握战斗'));assert(!html.includes('个人天赋1觉醒 · 掌握战斗'));
   ui.confirmHandler();await pending;count++;console.log('✓ 10级升级弹窗显示通用天赋名称与效果');console.log(count+' shared talent tests passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

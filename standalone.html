@@ -5178,22 +5178,6 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 .game-shell .info-side:has(.confirm-attack) .context-text {min-height:0;overflow:auto;scrollbar-width:thin}
 .game-shell .info-side:has(.confirm-attack) .action-buttons {grid-template-columns:1fr 1fr}
 .confirm-attack {grid-column:1/-1}
-.combat-forecast {display:grid;gap:5px}
-.forecast-row {border:1px solid #9b866358;background:#fff4d873}
-.forecast-row header {display:flex;align-items:baseline;gap:6px;padding:5px 6px;background:#506a5120;font-size:10px;color:#3e583f}
-.forecast-row[data-side=enemy] header {background:#9a556227;color:#73444e}
-.forecast-row header strong {min-width:0;flex:1;font-size:12px;color:inherit}
-.forecast-row header span {flex:none}
-.forecast-weapon {padding:1px 6px 0;color:#605039;font-size:11px}
-.forecast-values {
-  display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));margin:0;padding:3px 4px 5px;
-  font-size:10px;text-align:center;color:#594a39;
-}
-.forecast-values div + div {border-left:1px solid #a28e6b46}
-.forecast-values dd {margin:0;font:600 19px/1.25 var(--mono);overflow-wrap:anywhere}
-.forecast-values div:first-child dd {color:#77414e}
-.no-counter {margin:0;padding:5px 7px;font-size:11px;color:#654854}
-.combat-forecast .info-fold {margin-top:1px}
 .battle-help {display:grid;gap:5px;margin-top:14px}
 .battle-help .info-fold {margin:0}
 
@@ -5251,6 +5235,372 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 .sheet-person .sheet-stats {gap:2px 14px}.sheet-person .sheet-stat {height:29px;box-sizing:border-box;padding:2px 0}.sheet-person .sheet-stat>b {font-size:19px}
 .sheet-person .sheet-derived {margin:8px 0 0;gap:0 14px}.sheet-person .sheet-derived>div {padding:3px 0}
 .command-picker .medicine-icon {width:30px;height:30px;object-fit:contain}
+
+/* The map sits behind the HUD. Interactive controls occupy only their own hit boxes. */
+.game-shell:not(:has(> :is(.entry-screen,.retreat-screen,.formation-screen,.equipment-screen,.shop-screen):not([hidden]))) {
+  width:var(--battle-width,1360px);
+  height:var(--battle-height,768px);
+}
+.game-shell .battle-layout {position:absolute;inset:0;grid-area:auto;display:block;margin:0}
+.game-shell .stage,.game-shell .battle-card,.game-shell .board-frame {
+  position:absolute;inset:0;width:auto;height:auto;display:block;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;
+}
+.game-shell .board-viewport {
+  position:absolute;inset:0;display:block;margin:0;max-width:none;max-height:none;overflow:auto;
+  scrollbar-width:none;overscroll-behavior:contain;
+}
+.game-shell .board-viewport::-webkit-scrollbar {display:none}
+.game-shell #board {max-width:none;max-height:none;user-select:none}
+.game-shell .board-viewport.is-panning #board {cursor:grabbing}
+.game-shell .topbar {
+  position:absolute;z-index:12;inset:15px 18px auto;grid-area:auto;gap:8px;height:auto;margin:0;padding:0;
+  border:0;border-image:none;background:transparent;pointer-events:none;
+}
+.game-shell .topbar .mission-block,.game-shell .topbar .phase-block {
+  flex:none;min-width:0;padding:6px 11px;border:1px solid #cab78b49;border-radius:5px;
+  border-image:none;background:#171f29ed;
+}
+.game-shell .topbar .mission-title {margin:1px 0 0;font-size:14px;letter-spacing:.5px}
+.game-shell .topbar .phase-block {gap:8px}
+.game-shell .topbar .phase-text small {font-size:10px}
+.game-shell .battle-menu {margin-left:auto;pointer-events:auto}
+.battle-menu > summary {border-radius:5px;background:#17212bea}
+.battle-menu-items {border-radius:6px}
+.game-shell .battle-menu-items .board-tools {position:static;justify-content:center;margin-top:5px}
+.battle-display-tools {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.battle-display-tools button {
+  min-height:32px;border:1px solid #bba9874a;border-radius:3px;background:#1c2834;color:#e9dcc0;cursor:pointer;
+}
+.battle-display-tools button[aria-pressed=false] {color:#a0a79f}
+.game-shell .board-head {
+  position:absolute;z-index:10;top:65px;left:18px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 36px);
+  min-height:0;margin:0;padding:5px 9px;background:#18212ce6;border-radius:4px;pointer-events:none;
+}
+.game-shell .board-head .objective-line {flex:auto}
+.game-shell .board-head .objective-label {padding:0;border:0}
+.game-shell .board-head .objective-line strong {font-size:12px}
+.game-shell .board-head .force-counts {display:none}
+.game-shell .party-rail {
+  position:absolute;z-index:11;left:50%;bottom:14px;transform:translateX(-50%);
+  flex-direction:row;padding:0;border:0;max-width:43%;
+}
+.game-shell .party-list:has(.party-unit),.game-shell .party-list:has(.party-unit:nth-child(7)) {
+  flex-direction:row;width:auto;gap:4px;padding:2px 3px;overflow:auto;scrollbar-width:none;
+}
+.game-shell .party-list:has(.party-unit) .party-unit {
+  width:43px;height:44px;padding:0 2px 1px;border:1px solid #ddcb964f;border-radius:5px;
+  grid-template-rows:29px 9px 2px;gap:0;background:#17212ce8;transition:background .14s ease,border-color .14s ease,transform .14s ease;
+}
+.game-shell .party-list:has(.party-unit) .party-unit:hover {transform:translateY(-1px);background:#343247}
+.game-shell .party-list:has(.party-unit) .party-unit[aria-pressed=true] {border-color:#e0c683;background:#3b3549}
+.game-shell .party-list:has(.party-unit) .party-unit canvas {width:29px;height:29px}
+.game-shell .party-list:has(.party-unit) .party-unit strong {font-size:9px;line-height:9px}
+.game-shell .party-list:has(.party-unit) .party-unit .party-hp {width:28px;height:2px;border:0}
+.game-shell .party-unit::before {left:3px;top:2px;z-index:1}
+.game-shell .party-unit::after {display:none}
+.game-shell .board-foot {
+  position:absolute;z-index:10;inset:auto 18px 14px;display:grid;grid-template-columns:max-content 1fr auto;
+  grid-template-rows:auto auto;gap:4px 8px;padding:0;pointer-events:none;
+}
+.game-shell .board-foot .btn-end {
+  grid-column:3;grid-row:2;width:auto;gap:9px;border:1px solid #cab78b6e;border-radius:5px;
+  padding:7px 11px;border-image:none;background:#202d32ee;pointer-events:auto;
+}
+.game-shell .board-foot .terrain-readout {
+  grid-column:1;grid-row:2;min-height:27px;padding:4px 8px;gap:7px;border-radius:4px;
+  font-size:10px;background:#18212ce6;
+}
+.game-shell .board-foot .terrain-readout strong {font-size:11px}
+.unit-peek {
+  grid-column:1;grid-row:1;display:flex;align-items:center;gap:9px;width:265px;min-height:64px;padding:7px;
+  border:1px solid #d6c5987a;border-left:3px solid #8db4a8;border-radius:6px;
+  background:linear-gradient(115deg,#1f2835f5,#1a212ceb);color:#f1e8d7;text-align:left;cursor:pointer;pointer-events:auto;
+  box-shadow:0 4px 18px #0006;
+}
+.unit-peek[data-side=enemy] {border-left-color:#de929f}
+.unit-peek[data-side=ally] {border-left-color:#a5c889}
+.unit-peek.avoids-cursor {margin-left:275px}
+.unit-peek[hidden] {display:none}
+.unit-peek canvas {width:43px;height:43px;border-radius:4px;image-rendering:pixelated;flex:none;background:#e7d8bc55}
+.unit-peek-copy {display:grid;gap:4px;flex:1;min-width:0}
+.unit-peek-identity {display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+.unit-peek-identity strong {font-size:15px;line-height:1.1}
+.unit-peek-identity > span,.unit-peek-weapon {color:#dacdb7;font-size:10px}
+.unit-peek-hp {display:flex;align-items:center;gap:5px;font-size:10px;font-variant-numeric:tabular-nums}
+.unit-peek-meter {flex:1;height:4px;background:#ffffff2a}
+.unit-peek-meter i {display:block;height:100%;background:#92bea4;transition:width .16s ease}
+.unit-peek[data-side=enemy] .unit-peek-meter i {background:#db91a0}
+.unit-peek-key {align-self:end;font-size:10px;color:#e3cb9c;white-space:nowrap}
+.unit-peek-key kbd,.battle-sheet-head kbd {color:inherit;background:#ffffff19;border:1px solid #e0cca55e}
+.unit-peek[data-side=enemy] {
+  position:fixed;z-index:1;top:105px;left:18px;display:grid;grid-template-columns:60px minmax(0,1fr);
+  width:244px;padding:9px;background:linear-gradient(135deg,#322433f5,#222131ed 68%);
+}
+.unit-peek[data-side=enemy].avoids-cursor {margin-left:245px}
+.unit-peek[data-side=enemy][hidden] {display:none}
+.unit-peek[data-side=enemy] canvas {width:60px;height:60px;background:#c799a021;border-radius:3px;align-self:start}
+.unit-peek[data-side=enemy] .unit-peek-key {grid-column:1/-1;justify-self:end}
+.unit-peek[data-side=enemy] .unit-peek-hp b {font:700 16px/1 var(--mono);color:#ffd8d9}
+.unit-peek-stats {display:grid;grid-template-columns:1fr 1fr;gap:3px 9px;margin-top:5px;padding-top:5px;border-top:1px solid #efb8ba3d}
+.unit-peek-stats[hidden] {display:none}
+.unit-peek-stats span {display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:10px;color:#e6cad0}
+.unit-peek-stats b {font:600 13px/1 var(--mono);color:#fff1e3}
+.battle-minimap {
+  position:absolute;z-index:9;top:68px;right:18px;width:188px;height:139px;
+  border:1px solid #c1ac816e;border-radius:5px;box-shadow:0 4px 16px #0006;pointer-events:none;
+}
+.battle-minimap[hidden] {display:none}
+.game-shell .info-panel {
+  position:absolute;z-index:10;right:18px;bottom:50px;width:258px;height:auto;max-height:calc(100% - 150px);
+  margin:0;padding:9px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:0;
+  border:1px solid #bfa97f;border-radius:6px;border-image:none;box-shadow:0 5px 20px #0007;
+}
+.game-shell .info-panel:has(.mission-steps),
+.game-shell .info-panel:not(:has(.terrain-info,.context-text:not(:empty),.context-title:not(:empty),#info-side .action-btn)) {display:none}
+.game-shell .info-panel .portrait-block,.game-shell .info-panel .info-heading,
+.game-shell .info-panel .info-body:not(:has(.terrain-info)) {display:none}
+.game-shell .info-panel .info-body {grid-row:1}
+.game-shell .info-panel .info-side {grid-row:2;border:0;padding:0}
+.game-shell .info-panel .action-buttons {margin-top:4px}
+.game-shell .info-panel:has(.confirm-attack) {width:275px;grid-template-rows:auto}
+.game-shell .battle-layout:has(.combat-forecast) .unit-peek {visibility:hidden}
+.game-shell .info-panel:has(.combat-forecast) {
+  right:auto;left:50%;bottom:61px;transform:translateX(-50%);width:min(1010px,calc(100% - 82px));
+  max-height:none;padding:9px 12px;overflow:visible;color:#eee8db;border-color:#c8b19180;
+  background:linear-gradient(120deg,#202939f5,#242232f7 65%,#352631f5);
+  pointer-events:none;
+}
+.game-shell .info-panel:has(.combat-forecast[data-dock=right]) {left:auto;right:18px;transform:none;width:min(895px,calc(100% - 82px))}
+.game-shell .info-panel:has(.combat-forecast[data-dock=left]) {left:18px;transform:none;width:min(895px,calc(100% - 82px))}
+.game-shell .info-panel:has(.combat-forecast[data-dock=top]) {
+  top:96px;bottom:auto;width:min(895px,calc(100% - 82px));
+}
+.game-shell .info-panel:has(.combat-forecast) .context-title {display:none}
+.game-shell .info-panel:has(.combat-forecast) .context-text {margin:0;color:inherit}
+.game-shell .info-panel:has(.combat-forecast) :is(summary,.forecast-switch,.action-btn) {pointer-events:auto}
+.game-shell .info-panel:has(.combat-forecast) .action-buttons {
+  display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;margin-top:6px;
+}
+.game-shell .info-panel:has(.combat-forecast) .action-btn {
+  width:auto;min-width:92px;min-height:28px;border:1px solid #aa96757a;border-radius:4px;background:#343446;color:#f4e9d4;
+  border-image:none;font-size:11px;letter-spacing:.4px;
+}
+.game-shell .info-panel:has(.combat-forecast) .confirm-attack {background:#71633d;color:#fff3d1;order:1}
+.game-shell .info-panel:has(.combat-forecast) .action-btn:last-child {order:2}
+.combat-forecast {display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.4fr) minmax(0,1fr);align-items:stretch;gap:12px}
+.forecast-row {
+  --forecast-tone:#9acde6;display:grid;align-content:start;gap:4px;padding:6px 9px;
+  border-bottom:2px solid var(--forecast-tone);background:#1b1d295e;border-radius:4px;
+}
+.forecast-row[data-side=enemy] {--forecast-tone:#e8a0ab;text-align:right}
+.forecast-identity {display:flex;align-items:center;gap:8px}
+.forecast-row[data-side=enemy] .forecast-identity {flex-direction:row-reverse}
+.forecast-identity canvas {width:59px;height:59px;image-rendering:pixelated;background:#eee9da22;border-radius:4px}
+.forecast-identity strong,.forecast-identity small,.forecast-role {display:block;line-height:1.4}
+.game-shell .context-text .forecast-identity strong {font-size:17px;color:#faf0de}
+.forecast-identity small,.forecast-role {font-size:10px;color:var(--forecast-tone)}
+.forecast-weapon {display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 5px;background:#eee9da13;min-height:22px}
+.forecast-row[data-side=enemy] .forecast-weapon {justify-content:flex-end}
+.game-shell .context-text .forecast-weapon strong {color:#f6e5ce;font-size:12px}
+.forecast-switch {width:25px;height:21px;padding:0;border:1px solid #d0bb9275;border-radius:3px;background:#252230;color:#f4e2bb;cursor:pointer}
+.forecast-resource,.no-counter {margin:0;color:#e9c9ad;font-size:11px;line-height:1.4}
+.forecast-health {display:flex;align-items:baseline;gap:6px;font-size:11px;color:#d9cabc}
+.forecast-row[data-side=enemy] .forecast-health {justify-content:flex-end}
+.forecast-health span,.forecast-health b {font-variant-numeric:tabular-nums;font-size:18px}
+.forecast-health b {color:var(--forecast-tone)}
+.forecast-health i {font-style:normal}
+.forecast-meter {position:relative;height:5px;background:#77748659}
+.forecast-meter :is(i,b) {position:absolute;inset:0 auto 0 0;background:#df9b74}
+.forecast-meter b {background:var(--forecast-tone)}
+.forecast-sequence {min-width:0;align-self:center}
+.forecast-sequence ol {margin:0;padding:0;list-style:none;max-height:154px;overflow:auto;scrollbar-width:thin}
+.forecast-table-head,.forecast-step {
+  display:grid;grid-template-columns:22px minmax(0,1fr) 49px 47px 47px;
+  align-items:center;gap:4px;min-height:22px;padding:2px 4px;text-align:right;font-variant-numeric:tabular-nums;
+}
+.forecast-table-head {color:#d0beae;font-size:10px;border-bottom:1px solid #c0b28a5e}
+.forecast-table-head span:nth-child(2),.forecast-step span:nth-child(2) {text-align:left}
+.forecast-step {border-left:2px solid #8abedb;border-bottom:1px solid #aa9a842a;font-size:11px;color:#f0e7dc}
+.forecast-step[data-side=enemy] {border-left-color:#df91a4;background:#aa51601a}
+.forecast-step[data-omitted=true] {opacity:.55}
+.game-shell .context-text .forecast-step strong {color:#ffc897;font-size:15px}
+.forecast-step small {color:#f2d5ac;white-space:nowrap}
+.forecast-index {text-align:center;color:#c9b9aa}
+.forecast-assumption {margin:3px 4px;color:#dfcfb9;font-size:10px}
+.combat-forecast .info-fold {margin:0;border-color:#c0ae8a5e;background:#d5bb9f13;color:#e8dacc}
+.combat-forecast .info-fold summary {min-height:21px;padding:1px 6px;color:#f0dbbb;font-size:10px}
+.combat-forecast .info-fold p {margin:4px 7px;font-size:10px}
+.game-shell .context-title {font-size:11px}
+.game-shell .game-status {
+  position:absolute;z-index:14;bottom:65px;left:50%;grid-area:auto;transform:translateX(-50%);width:max-content;max-width:47%;
+  min-height:0;margin:0;border:0;pointer-events:none;
+}
+.game-shell:has(.combat-forecast) .game-status {top:72px;bottom:auto}
+.game-shell .game-status .status-message:not([hidden]) {
+  padding:6px 10px;border:1px solid #bfa77e61;border-radius:5px;background:#182129ef;font-size:11px;text-align:center;
+}
+.battle-unit-sheet {
+  position:absolute;z-index:205;inset:0;display:flex;flex-direction:column;gap:14px;padding:22px clamp(20px,4vw,58px) 25px;
+  color:#4a4036;background:linear-gradient(140deg,#222632,#141922),var(--diary-leather);
+}
+.battle-unit-sheet[hidden] {display:none}
+.battle-sheet-head {display:flex;align-items:center;justify-content:space-between;gap:16px;color:#f4e5c7}
+.battle-sheet-head h2 {margin:0;font:25px/1.2 "SimSun",serif;letter-spacing:2px}
+.battle-sheet-head button {
+  min-height:36px;padding:5px 12px;border:1px solid #c8b48b7a;border-radius:4px;
+  background:#242c38;color:#f4e5c7;cursor:pointer;
+}
+#battle-sheet-content {
+  display:flex;flex:1;min-height:0;padding:18px 21px;border:1px solid #a79370;border-radius:7px;
+  background:#eee2c8 var(--diary-paper) center/cover;
+}
+#battle-sheet-content .status-sheet {grid-template-columns:1fr 1fr 1fr;gap:23px}
+#battle-sheet-content .sheet-identity canvas {width:88px;height:95px}
+#battle-sheet-content .sheet-hp {margin:9px 0}
+.game-shell .overlay:has(.growth-map-scene) {padding:0}
+.game-shell .overlay:has(.growth-map-scene) .overlay-backdrop {
+  background:linear-gradient(0deg,#1b152de2,#1b152d15 29%,#21182c39 100%);
+  backdrop-filter:none;
+}
+.game-shell .overlay-card.growth-map-scene {
+  display:grid;grid-template-columns:minmax(0,1.32fr) minmax(340px,1fr);grid-template-rows:minmax(0,1fr) auto;
+  gap:20px 44px;width:min(1320px,calc(100% - 66px));height:min(730px,calc(100% - 50px));max-height:none;
+  padding:0;border:0;border-image:none;background:transparent;box-shadow:none;overflow:visible;color:#fbefde;animation:none;
+}
+.growth-map-hero {
+  display:grid;grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  column-gap:14px;min-height:0;min-width:0;
+}
+.growth-map-hero canvas {
+  grid-area:1/1;align-self:end;justify-self:center;display:block;width:min(100%,400px);height:auto;max-height:100%;
+  object-fit:contain;object-position:center bottom;image-rendering:pixelated;
+  filter:drop-shadow(0 9px 12px #151022cc);
+}
+.growth-map-level {
+  grid-area:1/2;position:relative;isolation:isolate;display:grid;place-content:center;align-self:start;justify-self:center;
+  width:min(100%,230px);aspect-ratio:1;margin:clamp(36px,8vh,74px) 0 0;padding:10px 14px;
+  text-align:center;color:#fff1d0;text-shadow:0 2px 8px #201419;
+}
+.growth-halo {
+  position:absolute;z-index:-1;inset:7px;border:1px solid #fbdcaeab;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle closest-side,#37243cea 4%,#37243cce 65%,#9d704c65 93%,#fac98652 97%,#ffc37c30 100%);
+  box-shadow:0 0 0 5px #f6c98827,0 0 38px #edb66574,inset 0 0 24px #f0b46b48;
+}
+.growth-halo::before,.growth-halo::after {content:"";position:absolute;border-radius:50%;pointer-events:none}
+.growth-halo::before {
+  inset:8px;border:1px solid #f4cb8f78;
+  background:repeating-conic-gradient(from 2deg,#ffe3a061 0deg 2deg,transparent 2deg 13deg);
+  mask-image:radial-gradient(circle closest-side,transparent 87%,#000 88%);
+}
+.growth-halo::after {
+  inset:14px;
+  background:
+    radial-gradient(circle at 84% 13%,#fff6cf 0 1.5px,#ffcb7e90 2.5px,transparent 7px),
+    radial-gradient(circle at 17% 86%,#ffefbb 0 1px,#e9aa6394 3px,transparent 6px),
+    radial-gradient(circle at 18% 10%,#ffe3a9 0 1px,#e9aa6370 2px,transparent 5px);
+}
+.game-shell .growth-map-level #overlay-title {margin:0;color:#f7c58f;font-size:12px;letter-spacing:.18em}
+.growth-level-label {margin:6px 0 2px;color:#fff0bb;font:700 22px/1.2 Georgia,serif;letter-spacing:.14em}
+.growth-map-level > strong {display:block;color:#fff6dc;font:700 63px/.94 Georgia,serif}
+.growth-map-level > strong span {font-size:21px}
+.growth-map-level > small {margin-top:9px;font:600 11px/1.3 var(--mono);color:#f2d1ad}
+.growth-map-level:has(.growth-mastery-title) {
+  aspect-ratio:auto;min-height:120px;border:1px solid #cda27d78;border-radius:50% / 21%;
+  background:#302537eb;
+}
+.growth-map-level > .growth-mastery-title {margin-top:6px;font:700 24px/1.4 "Microsoft YaHei",sans-serif}
+.growth-map-data {
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-self:center;min-width:0;
+  max-height:calc(100% - 32px);margin:32px 0 0;padding:23px 26px 21px;color:#f5e7db;
+  filter:drop-shadow(0 6px 16px #120d26a0);
+}
+.growth-map-data::before {
+  content:"";position:absolute;z-index:-1;inset:0;
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);
+  background:linear-gradient(180deg,#e0b183 0 2px,transparent 2px),linear-gradient(130deg,#302438f7,#201e31f4 73%,#31273af4);
+  box-shadow:inset 0 0 0 1px #e0b18361;
+}
+.growth-map-data-body {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#c09e7d79 transparent}
+.growth-map-data header {display:flex;flex:none;justify-content:space-between;gap:12px;align-items:baseline;padding:1px 0 12px;border-bottom:1px solid #ddba8666}
+.growth-map-data header strong {font-size:24px;color:#fff1d7}
+.growth-map-data header span {color:#dec4ac;font-size:13px}
+.growth-map-stats {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px;margin:9px 0 0}
+.growth-map-stats > div {
+  display:grid;grid-template-columns:minmax(0,1fr) 43px 32px;align-items:baseline;gap:6px;
+  padding:9px 2px;border-bottom:1px solid #c4a58d40;
+}
+.growth-map-stats dt {color:#e5cdbd;font-size:14px}
+.growth-map-stats dd {margin:0;text-align:right;font:600 21px/1.3 var(--mono)}
+.growth-map-stats .growth-value {position:relative}
+.growth-before {display:none}
+.growth-map-stats .growth-change {font-size:14px}
+.growth-map-stats .is-up :is(.growth-after,.growth-change) {color:#ffd187}
+.growth-map-unlocks {padding:7px 0 0}
+.growth-map-unlocks p,.growth-map-unlocks h3 {margin:4px 0;color:#f2d4bb;font-size:12px;line-height:1.5}
+.growth-map-unlocks strong {color:#ffe0a8}
+.growth-map-footer {
+  grid-column:1/-1;align-self:end;display:grid;grid-template-columns:minmax(130px,.19fr) minmax(0,1fr) auto;
+  align-items:center;gap:20px;min-height:71px;padding:12px 24px;border-left:3px solid #dcb58b;
+  border-bottom:1px solid #c9ac7e78;border-radius:0 19px 0 0;
+  background:linear-gradient(100deg,#292237f5,#272237e3 80%,#35283ce8);color:#f5e7d8;
+}
+.growth-map-footer strong {display:block;color:#ffe1b1;font-size:16px}
+.growth-map-footer small {display:block;margin:4px 0 0;color:#e3c7b5;font-size:11px}
+.growth-map-footer blockquote {grid-column:2;margin:0;color:#fff0e1;font:16px/1.6 "Microsoft YaHei",sans-serif}
+.game-shell .growth-map-footer .modal-btn {grid-column:3;margin:0}
+.game-shell:has(.growth-map-scene) :is(.party-rail,.info-panel,.battle-minimap,.unit-peek,.game-status) {visibility:hidden}
+@keyframes battle-hud-enter {
+  from {opacity:0;translate:0 5px}
+  to {opacity:1;translate:0 0}
+}
+@keyframes battle-sheet-enter {
+  from {opacity:0;scale:1.014}
+  to {opacity:1;scale:1}
+}
+@keyframes growth-halo-appear {
+  0% {opacity:0;scale:.76}
+  58% {opacity:1;scale:1.05}
+  100% {opacity:1;scale:1}
+}
+@keyframes growth-halo-turn {
+  from {rotate:0deg}
+  to {rotate:34deg}
+}
+@keyframes growth-stat-appear {
+  from {opacity:0;translate:0 4px}
+  to {opacity:1;translate:0 0}
+}
+@keyframes growth-stat-before {
+  0% {opacity:0}
+  35%,75% {opacity:.8}
+  100% {opacity:0}
+}
+@keyframes growth-stat-gold {
+  0% {opacity:0;translate:0 5px;color:#fff5e4}
+  49% {opacity:1;translate:0 -2px;color:#ffe4ae;text-shadow:0 0 11px #ffc271b5}
+  100% {opacity:1;translate:0 0;color:#ffd187}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .unit-peek:not([hidden]),.battle-menu[open] .battle-menu-items,.game-shell .unit-commands:not([hidden]),
+  .game-shell .info-panel:has(.confirm-attack),.command-picker:not([hidden]) {animation:battle-hud-enter .13s ease-out}
+  .battle-unit-sheet:not([hidden]) {animation:battle-sheet-enter .16s ease-out}
+  .combat-forecast,.growth-map-data,.growth-map-footer {animation:battle-hud-enter .2s ease-out}
+  .growth-map-hero canvas,.growth-map-level {animation:battle-hud-enter .26s ease-out}
+  .growth-halo {animation:growth-halo-appear .58s ease-out both}
+  .growth-halo::before {animation:growth-halo-turn 2.4s ease-out both}
+  .growth-after {display:block;animation:growth-stat-appear .19s var(--growth-delay) ease-out both}
+  .growth-before {
+    display:block;position:absolute;inset:0;pointer-events:none;
+    animation:growth-stat-before .084s calc(var(--growth-delay) - 84ms) linear both;
+  }
+  .growth-map-stats .is-up :is(.growth-after,.growth-change) {
+    animation:growth-stat-gold .24s var(--growth-delay) ease-out both;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .unit-peek-meter i,.game-shell .party-unit {transition:none}
+  .game-shell .overlay:has(.growth-map-scene) .overlay-backdrop {animation:none}
+}
 
   </style>
   <style>
@@ -5611,7 +5961,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
             <span class="entry-logo">MYGO!!!!!</span>
             <span class="entry-game-title">迷途回声</span>
           </h1>
-          <p class="entry-version" data-game-version>游戏版本 · v5.30.0</p>
+          <p class="entry-version" data-game-version>游戏版本 · v5.32.1</p>
           <p class="entry-lead">被遗弃的声音，也有归来的路。</p>
           <div class="entry-mission-chip">
             <span class="entry-chip-label">MISSION 01</span>
@@ -5848,14 +6198,6 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   <section class="equipment-screen" id="equipment-screen" hidden role="dialog" aria-modal="true" aria-labelledby="eq-heading"></section>
 
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-star" aria-hidden="true">✦</div>
-      <div>
-        <div class="brand-title">迷途回声</div>
-        <div class="brand-sub">MYGO!!!!! / INNER WORLD</div>
-      </div>
-    </div>
-
     <div class="mission-block">
       <div class="eyebrow" id="mission-chapter">MISSION 01</div>
       <div class="mission-title" id="mission-title">黄昏的迷途庭院</div>
@@ -5874,19 +6216,30 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       <summary>菜单</summary>
       <nav class="battle-menu-items" aria-label="游戏菜单">
         <span class="autosave-note" id="save-note"></span>
+        <button class="icon-btn" id="battle-guide-btn" type="button">作战指引</button>
+        <button class="icon-btn" id="minimap-btn" type="button" aria-pressed="true">小地图</button>
         <button class="icon-btn" id="save-btn" type="button" title="存档（仅我方自由行动时可存）">存档</button>
         <button class="icon-btn" id="load-btn" type="button">读档</button>
         <button class="icon-btn" id="equipment-btn" type="button">装备图鉴</button>
         <button class="icon-btn" id="help-btn" type="button">战场说明</button>
         <button class="icon-btn" id="title-btn" type="button">返回标题</button>
         <button class="icon-btn icon-btn-danger" id="restart-btn" type="button">重开本关</button>
+        <div class="board-tools" aria-label="地图缩放">
+          <button class="board-tool" id="zoom-out" type="button" aria-label="缩小地图">−</button>
+          <span class="zoom-level" id="zoom-level">100%</span>
+          <button class="board-tool" id="zoom-in" type="button" aria-label="放大地图">+</button>
+          <button class="board-tool board-tool-reset" id="zoom-reset" type="button" aria-label="重置缩放">1:1</button>
+        </div>
+        <div class="battle-display-tools">
+          <button id="grid-btn" type="button" aria-pressed="true">网格 <kbd>G</kbd></button>
+          <button id="fullscreen-btn" type="button">全屏 <kbd>F</kbd></button>
+        </div>
       </nav>
     </details>
   </header>
 
   <div class="battle-layout">
     <aside class="party-rail" aria-label="同行者快捷选择">
-      <div class="party-heading">同行者</div>
       <div id="party-list" class="party-list"></div>
     </aside>
   <main class="stage">
@@ -5902,19 +6255,12 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           <span class="force enemy-force"><i></i><span id="enemy-label">迷途回声</span> <b id="enemy-count">6</b></span>
         </div>
 
-        <div class="board-head-right">
-          <div class="board-tools" aria-label="地图缩放">
-            <button class="board-tool" id="zoom-out" type="button" aria-label="缩小地图">−</button>
-            <span class="zoom-level" id="zoom-level">100%</span>
-            <button class="board-tool" id="zoom-in" type="button" aria-label="放大地图">+</button>
-            <button class="board-tool board-tool-reset" id="zoom-reset" type="button" aria-label="重置缩放">1:1</button>
-          </div>
-        </div>
       </div>
+      <canvas id="battle-minimap" class="battle-minimap" width="188" height="139" role="img" aria-label="战场全图与当前视野"></canvas>
 
       <div class="board-frame" id="board-frame">
         <div class="board-viewport" id="board-viewport">
-          <canvas id="board" width="768" height="512" tabindex="0" aria-label="战棋地图，点击成员移动，数字键1到6选择同行者"></canvas>
+          <canvas id="board" width="768" height="512" tabindex="0" aria-label="战棋地图，方向键移动光标，Enter 确认，X 查看角色详情"></canvas>
         </div>
         <section class="unit-commands" id="unit-commands" hidden aria-label="当前角色行动">
           <header class="unit-command-head"><strong id="command-unit-name"></strong></header>
@@ -5931,6 +6277,16 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       </div>
 
       <div class="board-foot">
+        <button id="unit-peek" class="unit-peek" type="button" aria-keyshortcuts="X" hidden>
+          <canvas id="unit-peek-portrait" width="32" height="32" aria-hidden="true"></canvas>
+          <span class="unit-peek-copy">
+            <span class="unit-peek-identity"><strong id="unit-peek-name"></strong><span id="unit-peek-class"></span></span>
+            <span class="unit-peek-weapon" id="unit-peek-weapon"></span>
+            <span class="unit-peek-hp"><span>HP</span><span class="unit-peek-meter"><i id="unit-peek-fill"></i></span><b id="unit-peek-hp"></b></span>
+            <span class="unit-peek-stats" id="unit-peek-stats" hidden></span>
+          </span>
+          <span class="unit-peek-key"><kbd>X</kbd> 详情</span>
+        </button>
         <div class="terrain-readout" id="terrain-readout" hidden aria-label="当前地形">
           <span id="terrain-readout-cell"></span>
           <strong id="terrain-readout-name"></strong>
@@ -5967,11 +6323,16 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
   </div>
   <footer class="game-status">
-    <span id="tactical-hint"></span>
     <span class="status-message" id="toast" role="status" aria-live="polite" hidden></span>
-    <button id="grid-btn" type="button" aria-pressed="true">网格 <kbd>G</kbd></button>
-    <button id="fullscreen-btn" type="button">全屏 <kbd>F</kbd></button>
   </footer>
+
+  <section id="battle-unit-sheet" class="battle-unit-sheet" role="dialog" aria-modal="true" aria-labelledby="battle-sheet-title" hidden>
+    <header class="battle-sheet-head">
+      <h2 id="battle-sheet-title">角色详情</h2>
+      <button id="battle-sheet-close" type="button">返回战场 <kbd>Esc</kbd></button>
+    </header>
+    <div id="battle-sheet-content"></div>
+  </section>
 
   <div class="overlay" id="overlay-root" hidden>
     <div class="overlay-backdrop" data-overlay-dismiss="1"></div>
@@ -9617,6 +9978,19 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   function dexOf(u){return (u.dex||0)+(MyGO.Talents?.dexBonus(u)||0)+(MyGO.Mastery?.bonus(u,'dex')||0);}
   function hitOf(u,context={},foe){return (u.weapon.absoluteHit?(u.weapon.damageType==='magic'?Math.floor((dexOf(u)+(u.lck||0)+(MyGO.Mastery?.bonus(u,'lck')||0))/2):dexOf(u)):(u.hit||0)+(MyGO.Talents?.dexBonus(u)||0))+(u.weapon.hit||0)+(u.gear?.hit||0)+(MyGO.Talents?.hitBonus(u,context,foe)||0)+(MyGO.Mastery?.bonus(u,'hit',context,foe)||0);}
 
+  function attackStatOf(unit, map, magic, context) {
+    return magic ? (unit.mag || 0) + (MyGO.Mastery?.bonus(unit,'mag',context) || 0) : strOf(unit,map,context);
+  }
+
+  function attackModifier(unit, magic) {
+    return (unit.atkMod || 0) + (unit.weapon.atkMod || 0) + (magic ? unit.gear?.magic || 0 : 0);
+  }
+
+  function baseAttackOf(unit, map) {
+    const magic = damageTypeOf(unit.weapon) === 'magic';
+    return attackStatOf(unit,map,magic,{}) + (unit.weapon.might || 0) + attackModifier(unit,magic);
+  }
+
   function counterReason(attacker, defender) {
     if (!defender || defender.dead || defender.hp <= 0) return '单位已被击倒';
     if (!defender.weapon || !MyGO.Inventory.usable(defender)) return defender.status?.silence?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
@@ -9737,8 +10111,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     // ② 攻击力：对应属性 + 武器威力 + 技能/骑士团等固定修正。
     //    当前角色 atkMod 均为 0，后续加技能时直接写入该字段即可。
-    const atkStat = magic ? (attacker.mag || 0)+(MyGO.Mastery?.bonus(attacker,'mag',context)||0) : strOf(attacker,map,context);
-    const attackMod = (attacker.atkMod || 0) + (aw.atkMod || 0) + (magic ? attacker.gear?.magic||0 : 0);
+    const atkStat = attackStatOf(attacker,map,magic,context);
+    const attackMod = attackModifier(attacker,magic);
     const attack = atkStat + weaponPower + attackMod;
 
     // ③ 防守：物理吃守备和山地，魔法只吃魔防。
@@ -9849,6 +10223,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     strOf,
     speedOf,
     hitOf,
+    baseAttackOf,
     clamp,
     triangleAgainst,
     triangleLabel,
@@ -16094,6 +16469,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         moveTiles: new Set(),
         attackTiles: new Set(),
         enemyThreatTiles: new Set(),
+        peekThreatTiles: new Set(),
         targetIds: new Set(),
         path: [],
         actionableIds: new Set()
@@ -16294,6 +16670,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         moveTiles: view.moveTiles || new Set(),
         attackTiles: view.attackTiles || new Set(),
         enemyThreatTiles: view.enemyThreatTiles || new Set(),
+        peekThreatTiles: view.peekThreatTiles || new Set(),
         targetIds: view.targetIds || new Set(),
         path: view.path || [],
         actionableIds: view.actionableIds || new Set()
@@ -16848,9 +17225,22 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       if (!this.view.hoverKey) return;
       const [x, y] = this.view.hoverKey.split(',').map(Number);
       if (x < 0 || y < 0 || x >= this.game.map.cols || y >= this.game.map.rows) return;
-      this.ctx.strokeStyle = 'rgba(235, 244, 255, 0.74)';
-      this.ctx.lineWidth = 1;
-      this.ctx.strokeRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+      const ctx = this.ctx, left = x * TILE + 2, top = y * TILE + 2;
+      const right = left + TILE - 4, bottom = top + TILE - 4, arm = 7;
+      ctx.save();
+      ctx.beginPath();
+      for (const [px,py,dx,dy] of [[left,top,1,1],[right,top,-1,1],[right,bottom,-1,-1],[left,bottom,1,-1]]) {
+        ctx.moveTo(px + dx * arm, py);
+        ctx.lineTo(px, py);
+        ctx.lineTo(px, py + dy * arm);
+      }
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#1c2735';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff0b6';
+      ctx.stroke();
+      ctx.restore();
     }
 
     _drawFlashes(now) {
@@ -16919,6 +17309,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       if(this.game.stage>=4)art.drawLights(ctx,v,this.game);
       ctx.save();P.apply(ctx,v);
       this._drawRange(this.view.enemyThreatTiles,'rgba(245,143,60,.24)','rgba(255,185,103,.7)');
+      this._drawRange(this.view.peekThreatTiles,'rgba(209,63,97,.25)','rgba(247,137,159,.65)');
       if(this.view.mode==='move')this._drawRange(this.view.moveTiles,'rgba(59,170,255,.24)','rgba(133,219,255,.68)');
       if(this.view.mode==='attack')this._drawRange(this.view.attackTiles,'rgba(255,69,105,.24)','rgba(255,130,157,.65)');
       this._drawGrid();this._drawPath();this._drawHover();this._drawFlashes(now);
@@ -17039,6 +17430,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
       // 范围高亮在单位下方
       this._drawRange(this.view.enemyThreatTiles,'rgba(245,143,60,.24)','rgba(255,185,103,.7)');
+      this._drawRange(this.view.peekThreatTiles,'rgba(209,63,97,.25)','rgba(247,137,159,.65)');
       if (this.view.mode === 'move') {
         this._drawRange(this.view.moveTiles, 'rgba(67, 164, 255, 0.20)', 'rgba(103, 199, 255, 0.42)');
       } else if (this.view.mode === 'attack') {
@@ -18968,6 +19360,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const size = measure(global.innerWidth, global.innerHeight);
     root.style.setProperty('--ui-scale', size.scale);
     root.style.setProperty('--ui-rotation', size.rotated ? '90deg' : '0deg');
+    root.style.setProperty('--battle-width', (size.rotated ? global.innerHeight : global.innerWidth) / size.scale + 'px');
+    root.style.setProperty('--battle-height', (size.rotated ? global.innerWidth : global.innerHeight) / size.scale + 'px');
     root.dataset.rotated = String(size.rotated);
   }
   MyGO.Viewport = { measure, pointToCell, fit };
@@ -19304,7 +19698,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     bindEvents() {
       this.dom.board.addEventListener('click', (event) => this.onBoardClick(event));
       this.dom.board.addEventListener('pointermove', (event) => this.onPointerMove(event));
-      this.dom.board.addEventListener('pointerleave', () => this.onPointerLeave());
+      this.dom.board.addEventListener('pointerleave', (event) => this.onPointerLeave(event));
       this.dom.board.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         this.cancelCurrent();
@@ -19323,6 +19717,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.dom.saveBtn.addEventListener('click', () => this.saveGame());
       this.dom.loadBtn.addEventListener('click', () => this.askLoadGame());
       this.dom.helpBtn.addEventListener('click', () => this.showHelp());
+      document.getElementById('battle-guide-btn')?.addEventListener('click', () => this.showMissionGuide());
       this.dom.restartBtn.addEventListener('click', () => this.askRestart());
       const battleMenu = this.dom.battleMenu;
       if (battleMenu) {
@@ -19341,7 +19736,13 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.dom.zoomOutBtn.addEventListener('click', () => this.setZoom(this.zoom - this.zoomStep));
       this.dom.zoomResetBtn.addEventListener('click', () => this.setZoom(1));
       this.dom.boardViewport.addEventListener('wheel', (event) => {
-        if (!event.ctrlKey && !event.metaKey) return;
+        if (!event.ctrlKey && !event.metaKey) {
+          if (event.shiftKey && event.deltaY && !event.deltaX) {
+            event.preventDefault();
+            this.dom.boardViewport.scrollLeft += event.deltaY;
+          }
+          return;
+        }
         event.preventDefault();
         this.setZoom(this.zoom + (event.deltaY < 0 ? this.zoomStep : -this.zoomStep));
       }, { passive: false });
@@ -19383,6 +19784,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     onKeyDown(event) {
       if (event.ctrlKey || event.metaKey || event.altKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+      if (this.handleUnitSheetKey?.(event)) return;
       if ((document.getElementById('entry-screen') && !document.getElementById('entry-screen').hidden) ||
           (document.getElementById('retreat-screen') && !document.getElementById('retreat-screen').hidden) ||
           (document.getElementById('formation-screen') && !document.getElementById('formation-screen').hidden) ||
@@ -19429,6 +19831,14 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       }
 
       if (!this.dom.overlayRoot.hidden || this.cutinSkip) return;
+      if ((event.key === '[' || event.key === ']') && this.handleHudBrowse?.(event.key === '[' ? -1 : 1)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key.toLowerCase() === 'x' && !event.repeat) {
+        if (this.openUnitSheet?.()) event.preventDefault();
+        return;
+      }
       if (this.mode === 'attack' && !this.busy && (event.target === this.dom.board || event.target === document.body)) {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
@@ -19442,6 +19852,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           return;
         }
       }
+      if (this.handleMapKey?.(event)) return;
       if (/^[1-9]$/.test(event.key)) {
         const unit = this.game.units.filter((u) => u.side === 'player')[Number(event.key) - 1];
         if (unit) { event.preventDefault(); this.chooseParty(unit.id); }
@@ -19577,32 +19988,27 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.renderParty();
     }
 
-    /**
-     * 让 768×512 的大地图适配 24:16 的视口。
-     * 100% 时完整显示；放大后 Canvas 的 CSS 尺寸增大，由视口滚动查看，
-     * 不改动 Canvas 的内部坐标，因此点击换算和高亮完全不受影响。
-     */
+    /** 镜头铺满视口，未显示的地图区域可平移查看。 */
     layoutBoard() {
       const vp = this.dom.boardViewport;
       if (!vp) return;
       const frame = vp.parentElement;
-      if (document.getElementById('game-shell')) {
-        const aspect = this.renderer.logicalWidth / this.renderer.logicalHeight;
-        const width = [6,8,9,10,11,12,13].includes(this.game.stage)?Math.max(1,frame.clientWidth-2):Math.max(1, Math.min(frame.clientWidth - 2, (frame.clientHeight - 2) * aspect));
-        vp.style.width = width + 'px';
-        vp.style.height = ([6,8,9,10,11,12,13].includes(this.game.stage)?Math.max(1,frame.clientHeight-2):width/aspect) + 'px';
-      }
-      const baseW = vp.offsetWidth;
-      const baseH = [6,8,9,10,11,12,13].includes(this.game.stage)?baseW*this.renderer.logicalHeight/this.renderer.logicalWidth:vp.offsetHeight;
-      const zoomed = this.zoom > 1.001 || [6,8,9,10,11,12,13].includes(this.game.stage);
-      vp.classList.toggle('is-zoomed', zoomed);
-      if (zoomed) {
-        this.dom.board.style.width = Math.round(baseW * this.zoom) + 'px';
-        this.dom.board.style.height = Math.round(baseH * this.zoom) + 'px';
-      } else {
-        // 1× 时完全交给 CSS：画布恰好等于视口，不产生滚动条。
-        this.dom.board.style.width = '100%';
-        this.dom.board.style.height = '100%';
+      const viewportChanged = vp.clientWidth !== frame.clientWidth || vp.clientHeight !== frame.clientHeight;
+      const aspect = this.renderer.logicalWidth / this.renderer.logicalHeight;
+      const baseWidth = Math.max(frame.clientWidth, frame.clientHeight * aspect, 1);
+      vp.style.width = frame.clientWidth + 'px';
+      vp.style.height = frame.clientHeight + 'px';
+      vp.classList.add('is-zoomed');
+      this.dom.board.style.width = Math.ceil(baseWidth * this.zoom) + 'px';
+      this.dom.board.style.height = Math.ceil(baseWidth / aspect * this.zoom) + 'px';
+      if (this.cameraGame !== this.game) {
+        this.cameraGame = this.game;
+        vp.scrollLeft = vp.scrollTop = 0;
+        const lead = this.game.living('player')[0];
+        if (lead) this.revealCell(lead.x, lead.y);
+      } else if (viewportChanged) {
+        const focused = this.game.getUnit(this.activeId) || this.mapCursor;
+        if (focused) this.revealCell(focused.x, focused.y);
       }
       this.dom.zoomLevel.textContent = Math.round(this.zoom * 100) + '%';
       this.dom.zoomOutBtn.disabled = this.zoom <= this.zoomMin + 0.001;
@@ -19612,7 +20018,10 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     setZoom(value, preserveCenter) {
       const next = Math.max(this.zoomMin, Math.min(this.zoomMax, value));
-      if (Math.abs(next - this.zoom) < 0.001) return;
+      if (Math.abs(next - this.zoom) < 0.001) {
+        if (preserveCenter === false) this.layoutBoard();
+        return;
+      }
       const vp = this.dom.boardViewport;
       const keep = preserveCenter !== false;
       const oldW = this.dom.board.offsetWidth || 1;
@@ -19627,6 +20036,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           const newH = this.dom.board.offsetHeight || 1;
           vp.scrollLeft = Math.max(0, cx * newW - vp.clientWidth / 2);
           vp.scrollTop = Math.max(0, cy * newH - vp.clientHeight / 2);
+          const active = this.game.getUnit(this.activeId);
+          if (active) this.revealCell(active.x, active.y);
         });
       }
     }
@@ -19634,7 +20045,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     /** 选中/查看远处单位时，把格子滚进视口。仅影响镜头，不影响规则。 */
     revealCell(x, y) {
       const vp = this.dom.boardViewport;
-      if (!vp || this.zoom <= 1.001 && ![6,8,9,10,11,12,13].includes(this.game.stage)) return;
+      if (!vp) return;
       const cellW = this.dom.board.offsetWidth / this.game.map.cols;
       const cellH = this.dom.board.offsetHeight / this.game.map.rows;
       const projected = this.game.stage>=2 && MyGO.MapProjection
@@ -19731,6 +20142,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         moveTiles: this.mode === 'move' ? this.moveTiles : new Set(),
         attackTiles: this.mode === 'attack' ? this.attackTiles : new Set(),
         enemyThreatTiles: this.game.isPlayerPhase()?this.enemyThreatTiles:new Set(),
+        peekThreatTiles: !this.busy && (this.mode === 'idle' || this.mode === 'move') ? this.peekThreatTiles : undefined,
         targetIds: this.mode === 'attack' ? this.targetIds : new Set(),
         path: this.mode === 'move' ? this.previewPath : [],
         actionableIds: actionable
@@ -19740,38 +20152,48 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     }
 
     onPointerMove(event) {
-      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
-      const cell = this.eventToCell(event);
+      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase() || event.pointerType === 'touch') return;
+      this.focusMapCell(this.eventToCell(event, true));
+    }
+
+    focusMapCell(cell, previewAttack = true) {
+      this.mapCursor = cell;
       this.renderTerrainReadout(cell);
-      if (!cell) return;
-      if (this.mode === 'attack' && event.pointerType !== 'touch') {
-        const target = this.game.unitAt(cell.x, cell.y);
+      const target = cell && this.game.unitAt(cell.x, cell.y);
+      this.renderMapPeek?.(target);
+      if (this.mode === 'attack' && previewAttack) {
         if (target && this.targetIds.has(target.id) && this.hoveredTargetId !== target.id) this.showHoverForecast(target);
       }
-      if (this.mode !== 'move') return;
-      const key = Grid.key(cell.x, cell.y);
+      const key = cell && Grid.key(cell.x, cell.y);
       if (key !== this.hoverKey) {
         this.hoverKey = key;
-        const record = this.reachable?.get(key);
-        this.previewPath = record?.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
-        this.setView();
+        if (this.mode === 'move') {
+          const record = this.reachable?.get(key);
+          this.previewPath = record?.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
+          this.setView();
+        } else if (this.mode === 'idle' || this.mode === 'warp') {
+          this.renderer.setView({ ...this.renderer.view, hoverKey: key });
+        }
       }
     }
 
-    onPointerLeave() {
-      this.hoverKey = null;
-      this.previewPath = [];
-      if (this.mode === 'move') this.setView();
+    onPointerLeave(event) {
+      if (this.unitSheet?.hidden === false || event?.pointerType === 'touch' || event?.relatedTarget?.closest?.('#unit-peek')) return;
+      this.focusMapCell(null);
     }
 
-    eventToCell(event) {
+    eventToCell(event, gridOnly = false) {
       const rect = this.dom.board.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const shell = document.getElementById('game-shell');
       const rotated = !!shell && shell.dataset.rotated === 'true';
       const cell = MyGO.Viewport.pointToCell(rect, event.clientX, event.clientY, this.game.map.cols, this.game.map.rows,
         rotated, this.game.stage >= 2 ? this.renderer.projection : null);
-      if (this.mode === 'attack' && cell && this.targetIds.has(this.game.unitAt(cell.x, cell.y)?.id)) return cell;
+      if (gridOnly) return cell;
+      if (cell) {
+        const unit = this.game.unitAt(cell.x, cell.y);
+        if (unit && (this.mode === 'idle' && this.game.isUnitVisible(unit) || this.mode === 'attack' && this.targetIds.has(unit.id))) return cell;
+      }
       if(this.renderer.pickProjectedUnit && (this.mode==='idle'||this.mode==='attack')){
         const nx=rotated?(event.clientY-rect.top)/rect.height:(event.clientX-rect.left)/rect.width;
         const ny=rotated?(rect.left+rect.width-event.clientX)/rect.width:(event.clientY-rect.top)/rect.height;
@@ -19786,10 +20208,14 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
      * ============================================================ */
 
     onBoardClick(event) {
-      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
       const cell = this.eventToCell(event);
-      if (!cell) return;
-      this.renderTerrainReadout(cell);
+      const touch = event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents;
+      this.activateMapCell(cell, touch);
+    }
+
+    activateMapCell(cell, touch = false) {
+      if (!cell || this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
+      if (this.dom.board) this.focusMapCell(cell, false);
       if(this.game.stage===4&&!this.game.isVisible(cell.x,cell.y)){
         this.showToast('这里还没有被照亮。靠近路灯，在行动菜单中点亮它。','info',2300);return;
       }
@@ -19835,7 +20261,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
       if (this.mode === 'attack') {
         if (unit && this.targetIds.has(unit.id)) {
-          if ((event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) && this.hoveredTargetId !== unit.id) {
+          if (touch && this.hoveredTargetId !== unit.id) {
             this.showHoverForecast(unit);
           } else {
             this.playerAttack(unit);
@@ -19852,6 +20278,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.attackWeaponId = null;
       this.inspectedId = null;
       this.origin = { x: unit.x, y: unit.y };
+      this.mapCursor = { ...this.origin };
       this.moved = false;
       this.mode = 'move';
       this.actionTargets = [];
@@ -19869,6 +20296,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.renderUnitInfo(unit);
       this.renderMoveSide();
       this.renderTerrainReadout(unit);
+      this.renderMapPeek?.(unit);
       this.revealCell(unit.x, unit.y);
     }
 
@@ -20027,6 +20455,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.hoverKey = null;
       this.hoveredTargetId = null;
       this.inspectedId = null;
+      this.mapCursor = null;
+      this.renderMapPeek?.(null);
       this.renderTerrainReadout(null);
       this.setView();
       if (!opts.silent) this.renderIdleInfo();
@@ -20038,14 +20468,18 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     drawPortrait(canvas, unit, options) {
       const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 32, 32);
+      const { width, height } = canvas;
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = '#ded9cb';
-      ctx.fillRect(0, 0, 32, 32);
+      if (!options?.transparent) {
+        ctx.fillStyle = '#ded9cb';
+        ctx.fillRect(0, 0, width, height);
+      }
       if (unit) {
-        const drawn = MyGO.Characters && MyGO.Characters.drawPortrait(ctx, unit.id, 0, 0, 32, 32, { head: true });
+        const drawn = MyGO.Characters && MyGO.Characters.drawPortrait(ctx, unit.id, 0, 0, width, height, { head: options?.head ?? true });
         if (!drawn) {
-          MyGO.Assets.drawUnit(ctx, unit, 0, 0, 32, {
+          const size = Math.min(width, height);
+          MyGO.Assets.drawUnit(ctx, unit, (width-size)/2, height-size, size, {
             portrait: true,
             noFlip: true,
             static: true,
@@ -20306,12 +20740,30 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const target = targets[index];
       if (target.id !== this.hoveredTargetId) this.showHoverForecast(target);
       this.revealCell(target.x, target.y);
-      this.renderTerrainReadout(target);
+      this.focusMapCell({ x: target.x, y: target.y }, false);
     }
 
     confirmAttackTarget() {
       if (this.mode !== 'attack' || !this.targetIds.has(this.hoveredTargetId)) return;
       this.playerAttack(this.game.getUnit(this.hoveredTargetId));
+    }
+
+    forecastWeapons(target) {
+      const unit = this.game.getUnit(this.activeId);
+      if (this.mode !== 'attack' || !unit || !target || MyGO.Mastery?.selectedArt(unit)) return [];
+      return this.game.getAttackOptions(unit).filter(option => option.targets.some(enemy => enemy.id === target.id));
+    }
+
+    cycleForecastWeapon(direction) {
+      if (this.busy) return false;
+      const target = this.game.getUnit(this.hoveredTargetId);
+      const options = this.forecastWeapons(target);
+      if (options.length < 2) return false;
+      const index = options.findIndex(option => option.id === this.getAttackUnit().weapon.id);
+      const next = options[(Math.max(0,index) + direction + options.length) % options.length];
+      this.enterAttackMode(next.id);
+      this.showHoverForecast(target);
+      return true;
     }
 
     showHoverForecast(target) {
@@ -20324,28 +20776,67 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         return;
       }
       this.hoveredTargetId = target.id;
-      const damageText = id => {
-        const values = preview.order.filter(strike => strike.attackerId === id).map(strike => strike.damage);
-        if (new Set(values).size > 1) return values.join(' → ');
-        return values.length > 1 ? values[0] + ' ×' + values.length : String(values[0] ?? 0);
+      const units = new Map([[active.id,active],[target.id,target]]);
+      const hp = new Map([[active.id,active.hp],[target.id,target.hp]]);
+      const attempts = new Map([[active.id,0],[target.id,0]]);
+      const stepNames = { attack:'首击', counter:'反击', followup:'追击', combo:'连击', 'combat-art':'战技连击' };
+      let stopped = false;
+      const steps = preview.order.map((strike,index) => {
+        const initiates = strike.attackerId === active.id;
+        const stats = initiates ? preview : preview.counter;
+        const receiver = units.get(strike.defenderId);
+        const conditional = !!strike.resourceConditional;
+        const omitted = stopped;
+        if (!omitted && !conditional) {
+          attempts.set(strike.attackerId,attempts.get(strike.attackerId)+1);
+          if (stats.hit > 0) {
+            const floor = receiver.hpFloor || 0;
+            hp.set(receiver.id,Math.max(floor,hp.get(receiver.id)-strike.damage));
+            stopped = strike.damage > 0 && hp.get(receiver.id) === floor;
+          }
+        }
+        return '<li class="forecast-step" data-side="' + (initiates?'player':'enemy') + '" data-damage="' + strike.damage +
+          '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
+          (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] + (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
+          '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
+      }).join('');
+      const canSwitch = this.forecastWeapons(target).length > 1;
+      const row = (unit, side, stats) => {
+        const { weapon } = unit;
+        const art = stats?.combatArtId && MyGO.Mastery?.arts[stats.combatArtId];
+        const left = weapon.kind === 'spell' ? unit.spellUses?.[weapon.id] :
+          unit.inventory?.filter(item => item.id === weapon.id).reduce((total,item) => total + item.uses,0);
+        const spent = unit.trainingPractice ? 0 : art && attempts.get(unit.id) ? art.cost : attempts.get(unit.id);
+        const after = hp.get(unit.id);
+        const percent = value => 100 * value / Math.max(1,unit.maxHp);
+        const switcher = (direction, label, glyph) => '<button type="button" class="forecast-switch" data-forecast-switch="' +
+          direction + '" aria-label="' + label + '" title="' + label + '">' + glyph + '</button>';
+        return '<section class="forecast-row" data-side="' + side + '"><div class="forecast-identity"><canvas width="128" height="128" data-forecast-portrait="' +
+          side + '" aria-hidden="true"></canvas><div><span class="forecast-role">' + (side==='player'?'我方发起':'敌方应战') +
+          '</span><strong>' + esc(unit.name) + '</strong><small>' + esc(unit.className) + ' · Lv.' + unit.level + '</small></div></div>' +
+          '<div class="forecast-weapon">' + (side==='player'&&canSwitch?switcher(-1,'上一种可用武器','‹'):'') +
+          '<strong>' + esc(stats?.weaponName || weapon.name) + '</strong>' +
+          (side==='player'&&canSwitch?switcher(1,'下一种可用武器','›'):'') + '</div>' +
+          (stats && Number.isFinite(left) && weapon.kind!=='unarmed' ? '<p class="forecast-resource">' + (weapon.kind==='spell'?'次数':'耐久') +
+            ' <b>' + left + ' → ' + Math.max(0,left-spent) + '</b></p>' : !stats ?
+            '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>' : '') +
+          '<div class="forecast-health">HP <span>' + unit.hp + '</span><i aria-hidden="true">→</i><b data-projected-hp="' + after + '">' + after + '</b></div>' +
+          '<div class="forecast-meter" aria-hidden="true"><i style="width:' + percent(unit.hp) + '%"></i><b style="width:' + percent(after) + '%"></b></div></section>';
       };
-      const forecastRow = (unit, side, label, stats) =>
-        '<section class="forecast-row" data-side="' + side + '"><header><span>' + label + '</span><strong>' + esc(unit.name) +
-        '</strong><span>HP <b>' + unit.hp + '/' + unit.maxHp + '</b></span></header>' +
-        (stats ? '<div class="forecast-weapon">' + esc(unit.weapon.name) + '</div>' +
-          '<dl class="forecast-values"><div><dt>伤害</dt><dd>' + damageText(unit.id) + '</dd></div>' +
-          '<div><dt>命中</dt><dd>' + stats.hit + '%</dd></div><div><dt>暴击</dt><dd>' + stats.crit + '%</dd></div></dl>'
-          : '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>') + '</section>';
-      const strikeOrder = preview.order.map(s => (s.attackerId === active.id ? '我方' : '敌方') +
-          (s.kind === 'counter' ? '反击' : s.kind === 'followup' ? '追击' : '首击')+(s.resourceConditional?'（须触发幸运女孩保留次数）':'')).join(' → ') +
-        '。任一方被击倒，后续攻击取消。';
-      this.dom.contextText.innerHTML = '<div class="combat-forecast">' +
-        forecastRow(active, 'player', '攻击', preview) +
-        forecastRow(target, 'enemy', '反击', preview.canCounter ? preview.counter : null) +
-        infoFold('交战细节', '<p>' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) + ' · 地形闪避 +' +
-          preview.terrainAvoid + '</p><p>攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed + '</p><p>' +
-          strikeOrder + '</p>' + (preview.counter?.critAfterDodge !== undefined ? '<p>闪避触发后反击暴击 ' + preview.counter.critAfterDodge + '%</p>' : '')) +
-        '</div>';
+      this.dom.contextText.innerHTML = '<div class="combat-forecast">' + row(active,'player',preview) +
+        '<section class="forecast-sequence" aria-label="交战顺序"><div class="forecast-table-head"><span></span><span>出手顺序</span><span>伤害</span><span>命中</span><span>暴击</span></div>' +
+        '<ol>' + steps + '</ol><div class="forecast-assumption">HP 按预计普通命中演算</div>' +
+        infoFold('交战细节', '<p>' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) + ' · 地形闪避 +' + preview.terrainAvoid +
+          '</p><p>攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed +
+          '。条件出手取决于次数保留等效果。预计 HP 使用表内的基础伤害。</p>' +
+          (preview.counter?.critAfterDodge !== undefined ? '<p>闪避触发后反击暴击 ' + preview.counter.critAfterDodge + '%</p>' : '')) +
+        '</section>' + row(target,'enemy',preview.counter) + '</div>';
+      for (const canvas of this.dom.contextText.querySelectorAll?.('[data-forecast-portrait]') || []) {
+        this.drawPortrait(canvas,canvas.dataset.forecastPortrait==='player'?active:target,{ transparent:true });
+      }
+      for (const button of this.dom.contextText.querySelectorAll?.('[data-forecast-switch]') || []) {
+        button.addEventListener('click', () => this.cycleForecastWeapon(Number(button.dataset.forecastSwitch)));
+      }
       const confirm = this.dom.actionButtons?.querySelector('.confirm-attack');
       if (confirm) confirm.disabled = false;
       if (this.renderer) this.setView();
@@ -20366,12 +20857,19 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.drawTerrainPortrait(this.dom.infoPortrait, 'plain');
       this.dom.infoName.textContent = this.game.mission.mapName;
       this.dom.infoTags.innerHTML = '';
+      this.dom.infoBody.innerHTML = this.missionGuideMarkup();
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
+      this.setActions([]);
+    }
+
+    missionGuideMarkup(expanded = false) {
       const open = this.game.gateOpen;
       const steps = this.game.isTraining?[
         ['双人演练','前进接近史莱姆，利用柱子和休憩据点分散围攻。'],
         ['职业经验 ×'+this.game.masteryMultiplier,'每次交战按 '+this.game.masteryMultiplier+' 倍职业经验结算，途中不获得等级经验。'],
         ['清除全部史莱姆','完成后两位同伴各领取一次同级击破的等级经验；两位都倒下则提前结束。']
-      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进。绿色十字地砖回合开始回复20%生命，蓝色羽纹地砖使地面单位闪避＋20；利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。右上角显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败；右上角显示剩余敌人。']]:this.game.stage===6?[
+      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进。绿色十字地砖回合开始回复20%生命，蓝色羽纹地砖使地面单位闪避＋20；利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。任务栏显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败。任务栏显示剩余敌人。']]:this.game.stage===6?[
         ['沿中央林荫道向北','从南部中央出发，穿过池塘、长椅与花圃，到达十八盏宫廷立灯围绕的王座。滚轮或触摸拖动纵向查看地图，点击同伴自动跟随。'],
         ['防备暗幕召唤','推进越过四个区段后，敌方阶段每轮最多召唤一波，混合普通兵、重装和天马。新援军当轮不行动。'],
         ['保持队形并应对兵种','援军会在队伍附近出现。用弓防空、用魔法破甲，保护后排并利用休憩据点恢复。'],
@@ -20408,17 +20906,27 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const bells = this.game.stage===2?'<div class="bell-directory">'+this.game.mission.bells.map((b,i)=>
           '<button type="button" data-bell-focus="'+b.id+'">'+(this.game.awakenedBells.includes(b.id)?'✓ ':'')+(i+1)+' · '+esc(b.name)+
           ' <small>'+columnLabel(b.x)+(b.y+1)+'</small></button>').join('')+'</div>':'';
-      this.dom.infoBody.innerHTML = infoFold('作战指引', fullObjective + route) +
+      return (expanded ? fullObjective + route : infoFold('作战指引', fullObjective + route)) +
         (bells ? infoFold('星铃位置', bells) : '');
-      if(this.game.stage===2)this.dom.infoBody.querySelectorAll('[data-bell-focus]').forEach(button=>button.addEventListener('click',()=>{
-        const b=this.game.mission.bells.find(b=>b.id===button.dataset.bellFocus);
-        this.revealCell(b.x,b.y);this.renderTerrainInfo(b.x,b.y);
-      }));
-      this.dom.contextTitle.textContent = '';
-      this.dom.contextText.textContent = '';
-      this.setActions(this.game.stage === 3 ? [
-        { label: '查看救援目标 · 仁菜', onClick: () => this.inspectUnit(this.game.getUnit('nina')) }
-      ] : []);
+    }
+
+    showMissionGuide() {
+      if (this.busy || this.chapterOpen) return;
+      const rescue = this.game.stage === 3 && !this.game.ninaLost
+        ? '<button class="modal-btn" type="button" data-rescue-focus>定位仁菜</button>' : '';
+      this.openOverlay('<h2 class="modal-title" id="overlay-title">作战指引</h2>' + this.missionGuideMarkup(true) +
+        '<div class="modal-actions">' + rescue + '<button class="modal-btn primary" type="button" data-overlay-close>返回战场</button></div>', '', true);
+      this.dom.overlayCard.querySelectorAll('[data-bell-focus],[data-rescue-focus]').forEach(button => {
+        button.addEventListener('click', () => {
+          const cell = button.hasAttribute('data-rescue-focus') ? this.game.getUnit('nina') :
+            this.game.mission.bells.find(bell => bell.id === button.dataset.bellFocus);
+          if (!cell) return;
+          this.closeOverlay();
+          this.revealCell(cell.x, cell.y);
+          this.focusMapCell({ x: cell.x, y: cell.y }, false);
+          if (this.mode === 'idle' && button.hasAttribute('data-bell-focus')) this.renderTerrainInfo(cell.x, cell.y);
+        });
+      });
     }
 
     renderEnemyPhaseInfo() {
@@ -20681,13 +21189,54 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const leveled=reports.filter(r=>r.levels.length||r.mastery?.unlocked?.length);
       if(!leveled.length)return;
       this.updateAll();
-      await new Promise(resolve=>{
-        this.openOverlay('<div class="modal-kicker">LEVEL UP / GROWTH</div><h2 class="modal-title" id="overlay-title">成长的足迹</h2>'+
-          leveled.map(r=>'<section class="growth-level"><h3>'+esc(r.name)+' <span>'+(r.levels.length?'Lv.'+r.before.level+' → Lv.'+r.after.level:'职业专精达成')+'</span></h3><p>经验 +'+r.gained+' · '+(r.after.level>=99?'已达最高等级':r.after.exp+' / '+r.after.required+' EXP')+'</p>'+(r.mastery?.unlocked?.length?'<div class="mastery-unlock"><h4>'+esc(r.mastery.className)+' · 职业经验 '+r.mastery.xp+'/'+r.mastery.required+'</h4>'+r.mastery.unlocked.map(id=>{const skill=MyGO.Mastery.abilities[id]||MyGO.Mastery.arts[id];return '<p><strong>习得 '+esc(skill.name)+'</strong> · '+(skill.kind==='art'?'战技'+(skill.exclusive?' · 职业限定':''):(r.mastery.autoEquipped.includes(id)?'已自动装备':'技能栏已满，请到职业专精页装备'))+'<br>'+esc(skill.description)+'</p>';}).join('')+'</div>':'')+
-            r.levels.map(l=>'<div class="growth-level-grid">'+MyGO.GrowthData.keys.map(k=>'<div class="'+(l.after[k]>l.before[k]?'is-up':'')+'"><span>'+MyGO.GrowthData.labels[k]+'</span><strong>'+l.before[k]+' → '+l.after[k]+'</strong><b>'+(l.after[k]!==l.before[k]?'+'+(l.after[k]-l.before[k]):'—')+'</b></div>').join('')+'</div>'+(l.awakened?'<p class="learned-spells-notice">'+(l.awakened.slot===0?'通用天赋':'个人天赋'+(l.awakened.slot||1))+'觉醒：'+esc(l.awakened.name)+' · '+esc(l.awakened.description)+'</p>':'')+(l.learned?.length?'<p class="learned-spells-notice">新习得：'+l.learned.map(id=>esc(MyGO.Magic.get(id).name)).join('、')+'</p>':'')).join('')+'</section>').join('')+
-          '<p class="modal-sub">成长与职业专精奖励已记录，会随存档与跨章保留。</p><div class="modal-actions"><button class="modal-btn primary" data-confirm>继续前行</button></div>','growth-modal',false);
-        this.confirmHandler=resolve;
-      });
+      const pages = leveled.flatMap(report => (report.levels.length ? report.levels : [null]).map((level,index,levels) => ({
+        report, level, mastery:index===levels.length-1?report.mastery:null
+      })));
+      for (const [index,{ report,level,mastery }] of pages.entries()) {
+        const unit = this.game.getUnit(report.unitId);
+        if (this.dom?.boardViewport && !unit.dead) this.revealCell(unit.x,unit.y);
+        const stats = level ? '<dl class="growth-map-stats">' + MyGO.GrowthData.keys.map((key,position) => {
+          const previous = level.before[key];
+          const updated = level.after[key];
+          const gain = updated - previous;
+          return '<div' + (gain ? ' class="is-up"' : '') + ' style="--growth-delay:' + (195 + position * 132) + 'ms">' +
+            '<dt>' + MyGO.GrowthData.labels[key] + '</dt><dd class="growth-value">' +
+            (gain ? '<span class="growth-before" aria-hidden="true">' + previous + '</span>' : '') +
+            '<span class="growth-after">' + updated + '</span></dd><dd class="growth-change">' + (gain ? '+' + gain : '') + '</dd></div>';
+        }).join('') + '</dl>' : '';
+        const awakenings = level?.awakenings || (level?.awakened?[level.awakened]:[]);
+        const perks = awakenings.map(talent => '<p><strong>' +
+          (talent.slot === 0 ? '通用天赋觉醒' : '个人天赋' + talent.slot + '觉醒') + ' · ' + esc(talent.name) + '</strong> ' +
+          esc(talent.description) + '</p>').join('') + (level?.learned?.length ?
+          '<p><strong>习得魔法</strong> ' + level.learned.map(id=>esc(MyGO.Magic.get(id).name)).join('、') + '</p>' : '');
+        const masteryDetails = mastery?.unlocked?.length ? '<section class="growth-map-unlocks"><h3>' +
+          esc(mastery.className) + ' · 职业专精</h3>' + mastery.unlocked.map(id => {
+            const skill = MyGO.Mastery.abilities[id] || MyGO.Mastery.arts[id];
+            const status = skill.kind === 'art' ? (skill.exclusive ? '职业限定战技' : '战技') :
+              mastery.autoEquipped?.includes(id) ? '已自动装备' : '可在职业专精页装备';
+            return '<p><strong>' + esc(skill.name) + ' · ' + status + '</strong> ' + esc(skill.description) + '</p>';
+          }).join('') + '</section>' : '';
+        await new Promise(resolve => {
+          this.openOverlay('<div class="growth-map-hero"><canvas width="400" height="460" data-growth-portrait aria-hidden="true"></canvas>' +
+            '<div class="growth-map-level">' + (level ? '<span class="growth-halo" aria-hidden="true"></span>' : '') +
+            '<h2 id="overlay-title">成长的足迹</h2>' +
+            (level ? '<span class="growth-level-label" aria-hidden="true">LEVEL UP</span><strong><span>Lv.</span> ' +
+              level.level + '</strong><small>Lv.' + (level.level-1) + ' → Lv.' + level.level + '</small>' :
+              '<strong class="growth-mastery-title">职业专精达成</strong>') + '</div></div>' +
+            '<section class="growth-map-data"><header><strong>' + esc(report.name) + '</strong><span>' + esc(unit.className) + '</span></header>' +
+            '<div class="growth-map-data-body">' + stats + (perks ? '<div class="growth-map-unlocks">' + perks + '</div>' : '') +
+            masteryDetails + '</div></section>' +
+            '<footer class="growth-map-footer"><div><strong>' + esc(report.name) + '</strong><small>经验 +' + report.gained + '</small></div>' +
+            (unit.quote ? '<blockquote>“' + esc(unit.quote) + '”</blockquote>' : '') +
+            '<button class="modal-btn primary" type="button" data-confirm>' + (index<pages.length-1?'下一页':'继续') + '</button></footer>',
+            'growth-modal growth-map-scene',false);
+          const card = this.dom?.overlayCard;
+          const portrait = card?.querySelector('[data-growth-portrait]');
+          if (portrait) this.drawPortrait(portrait,unit,{head:false,transparent:true});
+          card?.querySelector('[data-confirm]')?.focus({preventScroll:true});
+          this.confirmHandler=resolve;
+        });
+      }
       for(const report of leveled)await this.showLearnedSpells(this.game.getUnit(report.unitId),report.levels);
     }
 
@@ -20971,6 +21520,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     canAutoEndTurn() {
       return !this.busy && !this.chapterOpen && !this.endShown && this.mode === 'idle' &&
         !this.game.retreat &&
+        this.unitSheet?.hidden !== false &&
         this.dom.overlayRoot?.hidden !== false && this.dom.chapterIntro?.hidden !== false &&
         !(MyGO.entry?.ui === this && !MyGO.entry.dom.root.hidden) &&
         this.game.isPlayerPhase() && !this.game.isOver() && this.game.allPlayerActed();
@@ -21250,7 +21800,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     showHelp() {
       if (this.busy) return;
       const topics = [
-        ['操作与快捷键', '1–9 选择左侧对应的同行者。Esc 或右键返回，E 结束回合，G 切换网格，F 切换全屏，Ctrl + 滚轮缩放。选攻击目标时用 ← / → 切换，Enter 出手。交战后也可按 Enter 确认结算。'],
+        ['操作与快捷键', '指向角色格可查看速览，按 X 打开全屏角色详情。方向键移动光标，Enter 确认，Esc 或右键返回。手柄用十字键或左摇杆移动，A 确认、B 返回、X 详情。1–9 选择底部同行者，E 结束回合，G 切换网格，F 切换全屏。Ctrl + 滚轮缩放，按住鼠标中键拖动地图。'],
         ['地图与移动', '蓝格为可停留的移动落点，点自己可原地行动。敌方阻挡通行，友军可穿过。指向格子可看移动消耗与加成，点击空格可展开地形说明。'],
         ['敌方攻击覆盖', '我方阶段点敌人，以橙格查看其移动后可攻击的范围。再次点同一敌人关闭，点其他敌人切换。'],
         ['攻击与反击', '选择武器后，红框标出可攻击的敌人。鼠标悬停查看预告，点击目标出手。触屏首次点目标查看预告，再点同一目标或按「确认攻击」出手。守方存活且武器射程覆盖时自动反击，即使守方已行动或首击落空。攻速高出至少 4 的一方可追击。任一方被击倒后，后续攻击取消。'],
@@ -22283,7 +22833,6 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           this.ui.showToast('回到战场。', 'info', 1300);
         } else {
           this.ui.showBanner('第 ' + game.turn + ' 回合', '我方行动 · PLAYER PHASE', 1500);
-          this.ui.showToast('点击我方单位开始行动。', 'success', 1700);
         }
       });
     }
@@ -23034,8 +23583,15 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     this.dom.contextTitle.textContent='传送 · 选择落点';this.dom.contextText.textContent='点击蓝色空格，将'+target.name+'传送至该格。确认前不会消耗魔法。';
     this.setActions([{label:'取消传送',onClick:()=>{this.pendingWarp=null;this.enterActionMode();}}]);
   };
-  const boardClick=UP.onBoardClick,cancel=UP.cancelCurrent;
-  UP.onBoardClick=function(event){if(this.mode==='warp'&&this.pendingWarp){const c=this.eventToCell(event),p=this.pendingWarp;if(c&&p.cells.some(t=>t.x===c.x&&t.y===c.y))this.confirmSupport(p.caster,p.id,p.target,c);return;}return boardClick.call(this,event);};
+  const activateCell=UP.activateMapCell,cancel=UP.cancelCurrent;
+  UP.activateMapCell=function(cell,touch){
+    if(this.mode==='warp'&&this.pendingWarp){
+      const pending=this.pendingWarp;
+      if(!this.busy&&cell&&pending.cells.some(tile=>tile.x===cell.x&&tile.y===cell.y))this.confirmSupport(pending.caster,pending.id,pending.target,cell);
+      return;
+    }
+    return activateCell.call(this,cell,touch);
+  };
   UP.cancelCurrent=function(){if(this.mode==='warp'&&this.dom.overlayRoot.hidden){this.pendingWarp=null;this.enterActionMode();return;}return cancel.call(this);};
 })(window);
 
@@ -24894,7 +25450,13 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
   for (const name of ['setView','updateChrome','layoutBoard','beginWarpTarget']) {
     const base = UP[name];
-    UP[name] = function (...args) { const result = base.apply(this, args); this.positionCommands(); return result; };
+    UP[name] = function (...args) {
+      const result = base.apply(this, args);
+      this.positionCommands();
+      this.positionForecast();
+      this.scheduleMinimap();
+      return result;
+    };
   }
   for (const name of ['enterActionMode','enterAttackMode','resetSelection','revertMove','selectUnit']) {
     const base = UP[name];
@@ -24968,33 +25530,388 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     });
   };
 
-  const baseSheet = EP.renderFormationDetail;
-  EP.renderFormationDetail = function () {
-    const active = this.loadoutTab || 'stats';
-    this.dom.formation.classList.toggle('is-status-sheet', active === 'stats');
-    if (active !== 'stats') return baseSheet.call(this);
-    const u = this.players().find(u => u.id === this.selectedUnitId);
-    if (!u) return baseSheet.call(this);
-    const C = M.Combat, map = this.ui.game.map, w = u.weapon;
+  function statusSheet(u, map) {
+    const C = M.Combat, w = u.weapon;
     const need = M.Growth.required(u.level), p = M.Mastery.progress(u), arts = M.Mastery.availableArts(u);
     const total = C.statTotalOf(u), guard = M.Talents?.guardBonus(u,map) || 0;
     const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,guard+(M.Talents?.defBonus(u)||0)],['技巧',u.dex,M.Talents?.dexBonus(u)||0],['魔防',u.res,guard],['速度',u.spd,0],['移动',u.move,0]];
     const itemRow = (e,slot,equipped=false) => '<div class="sheet-item' + (equipped ? ' is-equipped' : '') + '"><span class="sheet-item-icon">' + icon(e) + '</span><strong>' + esc(e.name) + '</strong><span>' + uses(u,e,slot) + '</span></div>';
     const talentRows = M.Talents.list(u).map(t => skill(t.name,(t.slot === 0 ? '通用' : '个人') + ' · ' + (t.active ? '已觉醒' : 'Lv.' + t.level),t.description,t.active)).join('');
-    const equipped = u.masteryEquipped.map(id => { const s = M.Mastery.abilities[id]; return skill(s.name,'已装备',s.description); }).join('');
-    this.dom.formationDetail.innerHTML = '<nav class="loadout-tabs" aria-label="角色资料页">' + tabs.map(([id,name]) => '<button type="button" data-loadout-tab="' + id + '" aria-pressed="' + (id === active) + '">' + name + '</button>').join('') + '</nav>' +
-      '<div class="status-sheet"><section class="sheet-column sheet-person"><h4>个人情报</h4><h3 class="sheet-name">' + esc(u.name) + '<span>' + esc(u.gender || '') + '</span></h3><div class="sheet-identity"><canvas width="192" height="192" data-sheet-portrait></canvas><dl><div><dt>职业</dt><dd>' + esc(u.className) + '</dd></div><div><dt>等级</dt><dd>Lv. ' + u.level + '</dd></div><div><dt>状态</dt><dd>' + (u.dead ? '撤退' : u.acted ? '已行动' : '可行动') + '</dd></div></dl></div>' +
+    const abilities = u.masteryEquipped || [];
+    const equipped = abilities.map(id => M.Mastery.abilities[id]).filter(Boolean).map(s => skill(s.name,'已装备',s.description)).join('');
+    return '<div class="status-sheet"><section class="sheet-column sheet-person"><h4>个人情报</h4><h3 class="sheet-name">' + esc(u.name) + '<span>' + esc(u.gender || '') + '</span></h3><div class="sheet-identity"><canvas width="192" height="192" data-sheet-portrait></canvas><dl><div><dt>职业</dt><dd>' + esc(u.className) + '</dd></div><div><dt>等级</dt><dd>Lv. ' + u.level + '</dd></div><div><dt>状态</dt><dd>' + (u.dead ? '撤退' : u.side==='enemy' ? '敌军' : u.side==='ally' ? '友军' : u.acted ? '已行动' : '可行动') + '</dd></div></dl></div>' +
       '<div class="sheet-hp"><span>HP</span><strong>' + u.hp + '<small> / ' + u.maxHp + '</small></strong><i style="--fill:' + clamp(u.hp / u.maxHp * 100,0,100) + '%"></i></div>' +
-      '<div class="sheet-experience"><div><span>EXP</span><b>' + (need ? u.exp + ' / ' + need : 'MAX') + '</b></div><i style="--fill:' + (need ? clamp(u.exp / need * 100,0,100) : 100) + '%"></i></div>' +
+      (u.side === 'player' ? '<div class="sheet-experience"><div><span>EXP</span><b>' + (need ? u.exp + ' / ' + need : 'MAX') + '</b></div><i style="--fill:' + (need ? clamp(u.exp / need * 100,0,100) : 100) + '%"></i></div>' : '') +
       '<h4>能力 <small>总和 ' + total + '</small></h4><div class="sheet-stats">' + rows.map(([name,value,bonus]) => '<div class="sheet-stat"><span>' + name + '</span><i style="--fill:' + clamp((value+bonus)/40*100,0,100) + '%"></i><b>' + value + (bonus ? '<small>+' + bonus + '</small>' : '') + '</b></div>').join('') + '</div>' +
       '<h4>战斗能力</h4><dl class="sheet-derived">' + [['命中',C.hitOf(u)],['必杀',C.critRateOf(u)+'%'],['攻速',C.attackSpeedOf(u,map)],['回避',C.avoidOf(u,map)],['必杀回避',C.critAvoidOf(u)]].map(([n,v]) => '<div><dt>' + n + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>' +
       '<section class="sheet-column"><h4>装备</h4>' + itemRow(w,u.inventory.find(i => i.id === u.weaponId && i.uses > 0),true) + (u.equippedAccessory ? itemRow(M.Inventory.item(u.equippedAccessory)) : '<div class="sheet-empty-row">无辅助装备</div>') +
       '<div class="sheet-weapon-values"><span>威力 <b>' + (w.might||0) + '</b></span><span>命中 <b>' + (w.hit||0) + '</b></span><span>重量 <b>' + (w.weight||0) + '</b></span><span>射程 <b>' + w.range.join('–') + '</b></span></div>' +
       '<h4>持有物品 <small>' + u.inventory.length + ' / 5</small></h4><div class="sheet-inventory">' + Array.from({length:5},(_,n) => { const slot=u.inventory[n]; return slot ? itemRow(M.Inventory.item(slot.id),slot) : '<div class="sheet-empty-row">—</div>'; }).join('') + '</div>' +
       '<h4>战技 <small>' + arts.length + '</small></h4>' + (arts.length ? arts.map(a => skill(a.name,a.cost ? '耐久 −' + a.cost : '辅助',a.description)).join('') : '<div class="sheet-empty-row">尚未习得</div>') + '</section>' +
-      '<section class="sheet-column"><h4>特技 <small>点击查看详情</small></h4><div class="sheet-skill-list">' + talentRows + '</div><h4>装备技能 <small>' + u.masteryEquipped.length + ' / 5</small></h4>' + (equipped || '<div class="sheet-empty-row">暂无装备技能</div>') +
-      '<h4>职业专精</h4><div class="sheet-mastery"><strong>' + esc(u.className) + '</strong><span>' + (p.mastered ? '已专精' : p.xp + ' / ' + p.required) + '</span><i style="--fill:' + clamp(p.xp / p.required * 100,0,100) + '%"></i></div>' + p.rewards.map(r => skill(r.name,'专精奖励 · ' + (r.kind === 'art' ? '战技' : '技能'),r.description,p.mastered)).join('') + '</section></div>';
+      '<section class="sheet-column"><h4>特技</h4><div class="sheet-skill-list">' + (talentRows || '<div class="sheet-empty-row">暂无特技</div>') + '</div><h4>装备技能 <small>' + abilities.length + ' / 5</small></h4>' + (equipped || '<div class="sheet-empty-row">暂无装备技能</div>') +
+      (p && u.side === 'player' ? '<h4>职业专精</h4><div class="sheet-mastery"><strong>' + esc(u.className) + '</strong><span>' + (p.mastered ? '已专精' : p.xp + ' / ' + p.required) + '</span><i style="--fill:' + clamp(p.xp / p.required * 100,0,100) + '%"></i></div>' + p.rewards.map(r => skill(r.name,'专精奖励 · ' + (r.kind === 'art' ? '战技' : '技能'),r.description,p.mastered)).join('') : '') + '</section></div>';
+  }
+
+  const baseSheet = EP.renderFormationDetail;
+  EP.renderFormationDetail = function () {
+    const active = this.loadoutTab || 'stats';
+    this.dom.formation.classList.toggle('is-status-sheet', active === 'stats');
+    if (active !== 'stats') return baseSheet.call(this);
+    const u = this.players().find(unit => unit.id === this.selectedUnitId);
+    if (!u) return baseSheet.call(this);
+    this.dom.formationDetail.innerHTML = '<nav class="loadout-tabs" aria-label="角色资料页">' +
+      tabs.map(([id,name]) => '<button type="button" data-loadout-tab="' + id + '" aria-pressed="' + (id === active) + '">' + name + '</button>').join('') + '</nav>' +
+      statusSheet(u, this.ui.game.map);
     this.drawPortrait(this.dom.formationDetail.querySelector('[data-sheet-portrait]'),u,true);
+  };
+
+  const directions = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
+  const controls = root => Array.from(root.querySelectorAll('button:not(:disabled), summary'))
+    .filter(element => element.getClientRects().length);
+
+  const baseBind = UP.bindEvents;
+  UP.bindEvents = function () {
+    baseBind.call(this);
+    this.battleShell = document.getElementById('game-shell');
+    this.unitSheet = document.getElementById('battle-unit-sheet');
+    this.mapPeek = document.getElementById('unit-peek');
+    if (!this.unitSheet || !this.mapPeek) return;
+    this.peekFields = Object.fromEntries(['portrait','name','class','weapon','fill','hp','stats']
+      .map(name => [name, document.getElementById('unit-peek-' + name)]));
+    this.minimap = document.getElementById('battle-minimap');
+    const minimapButton = document.getElementById('minimap-btn');
+    minimapButton?.addEventListener('click', () => {
+      this.minimap.hidden = !this.minimap.hidden;
+      minimapButton.setAttribute('aria-pressed', String(!this.minimap.hidden));
+      this.scheduleMinimap();
+    });
+    this.mapPeek.addEventListener('click', () => this.openUnitSheet());
+    this.mapPeek.addEventListener('pointerleave', event => {
+      if (this.unitSheet.hidden && event.pointerType !== 'touch' && event.relatedTarget !== this.dom.board) this.renderMapPeek(null);
+    });
+    document.getElementById('battle-sheet-close').addEventListener('click', () => this.closeUnitSheet());
+    const viewport = this.dom.boardViewport;
+    viewport.addEventListener('scroll', () => {
+      this.positionForecast();
+      this.scheduleMinimap();
+    }, {passive:true});
+    new ResizeObserver(() => this.layoutBoard()).observe(viewport.parentElement);
+    let drag = null;
+    viewport.addEventListener('pointerdown', event => {
+      if (event.button !== 1) return;
+      event.preventDefault();
+      drag = { id:event.pointerId, x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop };
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add('is-panning');
+      this.focusMapCell(null);
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const rotated = this.battleShell.dataset.rotated === 'true';
+      const scale = M.Viewport.measure(global.innerWidth, global.innerHeight).scale;
+      const dx = (event.clientX - drag.x) / scale, dy = (event.clientY - drag.y) / scale;
+      viewport.scrollLeft = drag.left - (rotated ? dy : dx);
+      viewport.scrollTop = drag.top - (rotated ? -dx : dy);
+    });
+    viewport.addEventListener('lostpointercapture', () => {
+      drag = null;
+      viewport.classList.remove('is-panning');
+    });
+    viewport.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); });
+    this.watchBattleGamepad();
+  };
+
+  UP.renderMapPeek = function (unit) {
+    if (!this.mapPeek) return;
+    const visible = unit && !unit.dead && this.game.isUnitVisible(unit);
+    const enemy = visible && unit.side === 'enemy';
+    const threatId = enemy && (this.mode === 'idle' || this.mode === 'move') ? unit.id : null;
+    if (threatId !== this.peekThreatId) {
+      this.peekThreatId = threatId;
+      this.peekThreatTiles = threatId ? this.game.getEnemyThreatTiles(unit) : new Set();
+      this.renderer.setView({ ...this.renderer.view, peekThreatTiles:this.peekThreatTiles });
+    }
+    this.scheduleMinimap();
+    const previous = this.mapPeek.dataset.unit;
+    if (!visible) {
+      this.mapPeek.hidden = true;
+      delete this.mapPeek.dataset.unit;
+      return;
+    }
+    this.mapPeek.hidden = false;
+    this.mapPeek.dataset.unit = unit.id;
+    this.mapPeek.dataset.side = unit.side;
+    const board = this.dom.board, viewport = this.dom.boardViewport, tile = M.CONFIG.TILE;
+    const point = M.MapProjection.project(this.renderer.projection,(unit.x+.5)*tile,(unit.y+.5)*tile);
+    const x = point.x / this.renderer.logicalWidth * board.offsetWidth - viewport.scrollLeft;
+    const y = point.y / this.renderer.logicalHeight * board.offsetHeight - viewport.scrollTop;
+    this.mapPeek.classList.toggle('avoids-cursor', enemy ? x < 270 && y < 278 : x < 295 && y > viewport.clientHeight - 145);
+    const fields = this.peekFields;
+    if (previous !== unit.id) {
+      this.drawPortrait(fields.portrait, unit, { transparent:enemy });
+      fields.name.textContent = unit.name;
+      if (!global.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.peekAnimation?.cancel();
+        this.peekAnimation = fields.portrait.animate([{ opacity:.45 },{ opacity:1 }], { duration:120 });
+      }
+    }
+    fields.class.textContent = unit.className + ' · Lv.' + unit.level;
+    fields.weapon.textContent = unit.weapon.name + (unit.acted ? ' · 已行动' : '');
+    fields.hp.textContent = unit.hp + '/' + unit.maxHp;
+    fields.fill.style.width = clamp(unit.hp / unit.maxHp * 100, 0, 100) + '%';
+    fields.stats.hidden = !enemy;
+    if (enemy) {
+      const combat = M.Combat, map = this.game.map;
+      const stats = [[combat.damageTypeOf(unit.weapon)==='magic'?'魔攻':'物攻',combat.baseAttackOf(unit,map)],
+        ['命中',combat.hitOf(unit)],['守备',combat.defenseOf(unit,map,false)],['魔防',combat.defenseOf(unit,map,true)]];
+      const values = stats.map(([label,value]) => '<span>' + label + ' <b>' + value + '</b></span>').join('');
+      if (fields.stats.innerHTML !== values) fields.stats.innerHTML = values;
+    }
+  };
+
+  UP.scheduleMinimap = function () {
+    if (!this.minimap || this.minimap.hidden || this.minimapRaf) return;
+    this.minimapRaf = global.requestAnimationFrame(() => {
+      this.minimapRaf = 0;
+      this.drawMinimap();
+    });
+  };
+
+  UP.positionForecast = function () {
+    const forecast = this.dom.contextText?.querySelector?.('.combat-forecast');
+    const target = forecast && this.game.getUnit(this.hoveredTargetId);
+    const active = target && this.getAttackUnit();
+    if (!active) return;
+    const viewport = this.dom.boardViewport, board = this.dom.board;
+    const width = viewport.clientWidth, height = viewport.clientHeight, tile = M.CONFIG.TILE;
+    const pixels = [active,target].map(unit => {
+      const p = M.MapProjection.project(this.renderer.projection,(unit.x+.5)*tile,(unit.y+.5)*tile);
+      return {
+        x:p.x/this.renderer.logicalWidth*board.offsetWidth-viewport.scrollLeft,
+        y:p.y/this.renderer.logicalHeight*board.offsetHeight-viewport.scrollTop
+      };
+    });
+    const bottom = pixels.filter(point => point.y > height-275);
+    const flank = width-Math.min(895,width-82)-25;
+    if (bottom.length && bottom.every(point=>point.x<flank)) forecast.dataset.dock = 'right';
+    else if (bottom.length && bottom.every(point=>point.x>width-flank)) forecast.dataset.dock = 'left';
+    else if (bottom.length && pixels.every(point=>point.y>360)) forecast.dataset.dock = 'top';
+    else forecast.dataset.dock = 'center';
+  };
+
+  UP.drawMinimap = function () {
+    const canvas = this.minimap, game = this.game, map = game.map;
+    const ctx = canvas.getContext('2d'), {width,height} = canvas;
+    const tile = Math.min((width-12)/map.cols,(height-12)/map.rows);
+    const left = (width-map.cols*tile)/2, top = (height-map.rows*tile)/2;
+    ctx.fillStyle = '#201b2b';
+    ctx.fillRect(0,0,width,height);
+    ctx.save();
+    ctx.translate(left,top);
+    ctx.beginPath();
+    ctx.rect(0,0,map.cols*tile,map.rows*tile);
+    ctx.clip();
+    const colors = { water:'#3e6180', forest:'#596c55', fort:'#839f85', heal_tile:'#88a98b',
+      avoid_tile:'#7a9ab2', gate:'#988563', road:'#948b86' };
+    for (let y=0;y<map.rows;y++) for (let x=0;x<map.cols;x++) {
+      if (game.stage===4 && !game.isVisible(x,y)) continue;
+      const terrain = M.Grid.terrainAt(map,x,y);
+      ctx.fillStyle = colors[terrain.id] || (terrain.blocked ? '#3a3245' : '#746879');
+      ctx.fillRect(x*tile,y*tile,tile+.25,tile+.25);
+    }
+    const viewport = this.dom.boardViewport, board = this.dom.board, v = this.renderer.projection;
+    const projectViewport = (x,y) => M.MapProjection.unproject(v,x/Math.max(1,board.offsetWidth)*v.width,y/Math.max(1,board.offsetHeight)*v.height);
+    const x1=viewport.scrollLeft, y1=viewport.scrollTop, x2=x1+viewport.clientWidth, y2=y1+viewport.clientHeight;
+    ctx.beginPath();
+    for (const [x,y] of [[x1,y1],[x2,y1],[x2,y2],[x1,y2]]) {
+      const p = projectViewport(x,y);
+      ctx.lineTo(p.x/M.CONFIG.TILE*tile,p.y/M.CONFIG.TILE*tile);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#f4dca5';
+    ctx.stroke();
+    for (const unit of game.living()) {
+      if (!game.isUnitVisible(unit)) continue;
+      const x=(unit.x+.5)*tile, y=(unit.y+.5)*tile;
+      ctx.fillStyle = unit.side==='enemy' ? '#f6a0af' : unit.side==='ally' ? '#a9db94' : '#9bd4ff';
+      ctx.beginPath();
+      ctx.arc(x,y,unit.boss?tile*.48:Math.max(1.4,tile*.33),0,Math.PI*2);
+      ctx.fill();
+    }
+    if (this.mapCursor) {
+      ctx.strokeStyle = '#fff0c3';
+      ctx.strokeRect(this.mapCursor.x*tile-.5,this.mapCursor.y*tile-.5,tile+1,tile+1);
+    }
+    ctx.restore();
+  };
+
+  UP.handleHudBrowse = function (direction) {
+    if (this.busy || this.dom.battleMenu.open) return false;
+    if (this.mode === 'attack') return this.cycleForecastWeapon(direction);
+    if (!['idle','move'].includes(this.mode) || this.mapPeek.dataset.side!=='enemy' || this.mapPeek.hidden) return false;
+    const enemies = this.game.living('enemy').filter(unit => this.game.isUnitVisible(unit));
+    const index = enemies.findIndex(unit => unit.id === this.mapPeek.dataset.unit);
+    if (index < 0 || enemies.length < 2) return false;
+    const unit = enemies[(index + direction + enemies.length) % enemies.length];
+    this.revealCell(unit.x,unit.y);
+    this.focusMapCell({x:unit.x,y:unit.y});
+    return true;
+  };
+
+  UP.battleHasFocus = function () {
+    return !this.chapterOpen && !this.battleShell.querySelector(
+      ':scope > :is(.entry-screen,.retreat-screen,.formation-screen,.equipment-screen,.shop-screen):not([hidden])'
+    );
+  };
+
+  UP.openUnitSheet = function () {
+    if (!this.unitSheet?.hidden || !this.battleHasFocus() || this.busy || !this.dom.overlayRoot.hidden || this.cutinSkip) return false;
+    const id = this.mapPeek.dataset.unit || this.hoveredTargetId || this.activeId || this.inspectedId;
+    const unit = this.game.getUnit(id);
+    if (!unit || !this.game.isUnitVisible(unit)) return false;
+    const content = document.getElementById('battle-sheet-content');
+    content.innerHTML = statusSheet(unit, this.game.map);
+    const portrait = content.querySelector('[data-sheet-portrait]');
+    if (M.entry) M.entry.drawPortrait(portrait, unit, true);
+    else this.drawPortrait(portrait, unit);
+    this.sheetReturnFocus = document.activeElement;
+    this.sheetInert = [...this.battleShell.children].filter(element => element !== this.unitSheet && !element.inert);
+    this.unitSheet.hidden = false;
+    this.sheetInert.forEach(element => { element.inert = true; });
+    this.scheduleAutoEndTurn();
+    this.unitSheet.querySelector('button').focus({ preventScroll:true });
+    return true;
+  };
+
+  UP.closeUnitSheet = function () {
+    if (!this.unitSheet || this.unitSheet.hidden) return;
+    this.unitSheet.hidden = true;
+    this.sheetInert.forEach(element => { element.inert = false; });
+    const restore = this.sheetReturnFocus;
+    (restore?.isConnected && restore.getClientRects().length && restore !== document.body ? restore : this.dom.board)
+      .focus({ preventScroll:true });
+    this.scheduleAutoEndTurn();
+  };
+
+  UP.handleUnitSheetKey = function (event) {
+    if (!this.unitSheet || this.unitSheet.hidden) return false;
+    if (event.key === 'Escape' || event.key.toLowerCase() === 'x') {
+      event.preventDefault();
+      if (!event.repeat) this.closeUnitSheet();
+    } else if (event.key === 'Tab') {
+      const items = controls(this.unitSheet);
+      const beyond = event.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === beyond) {
+        event.preventDefault();
+        (event.shiftKey ? items.at(-1) : items[0]).focus();
+      }
+    }
+    return true;
+  };
+
+  UP.moveMapCursor = function (direction) {
+    let [dx,dy] = direction;
+    if (this.battleShell.dataset.rotated === 'true') [dx,dy] = [dy,-dx];
+    const origin = this.mapCursor || this.game.getUnit(this.activeId) || this.game.living('player')[0];
+    if (!origin) return;
+    const cell = { x:clamp(origin.x + dx, 0, this.game.map.cols - 1), y:clamp(origin.y + dy, 0, this.game.map.rows - 1) };
+    this.revealCell(cell.x, cell.y);
+    this.focusMapCell(cell);
+  };
+
+  UP.handleMapKey = function (event) {
+    if (this.busy || !this.game.isPlayerPhase() || !['idle','move','warp'].includes(this.mode) ||
+        this.dom.battleMenu?.open || (event.target !== this.dom.board && event.target !== document.body)) return false;
+    if (directions[event.key]) {
+      event.preventDefault();
+      this.moveMapCursor(directions[event.key]);
+      return true;
+    }
+    if (event.key === 'Enter' && !event.repeat && this.mapCursor) {
+      event.preventDefault();
+      this.activateMapCell(this.mapCursor);
+      return true;
+    }
+    return false;
+  };
+
+  UP.watchBattleGamepad = function () {
+    if (typeof navigator.getGamepads !== 'function') return;
+    let prior = [], held = '', nextMove = 0, frame = 0;
+    const poll = time => {
+      let pad;
+      try {
+        pad = Array.from(navigator.getGamepads()).find(Boolean);
+      } catch (error) {
+        if (error.name !== 'SecurityError') throw error;
+      }
+      if (!pad) {
+        prior = [];
+        held = '';
+        frame = 0;
+        return;
+      }
+      frame = global.requestAnimationFrame(poll);
+      const pressed = pad.buttons.map(button => button.pressed);
+      const once = index => pressed[index] && !prior[index];
+      const nintendo = /nintendo|switch|057e/i.test(pad.id);
+      const detail = once(nintendo ? 3 : 2), confirm = once(nintendo ? 1 : 0), cancel = once(nintendo ? 0 : 1);
+      const browse = once(4) ? -1 : once(5) ? 1 : 0;
+      const [x = 0,y = 0] = pad.axes;
+      const horizontal = Math.abs(x) > Math.abs(y);
+      const key = [14,15,12,13].map((index,i) => pressed[index] && Object.keys(directions)[i]).find(Boolean) ||
+        (horizontal ? x < -.55 ? 'ArrowLeft' : x > .55 ? 'ArrowRight' : '' : y < -.55 ? 'ArrowUp' : y > .55 ? 'ArrowDown' : '');
+      const step = key && (key !== held || time >= nextMove) ? key : '';
+      if (step) nextMove = time + (key === held ? 115 : 235);
+      held = key;
+      prior = pressed;
+      if (detail || confirm || cancel || step || browse) this.handleBattleGamepad({ detail,confirm,cancel,step,browse });
+    };
+    const start = () => { if (!frame) frame = global.requestAnimationFrame(poll); };
+    global.addEventListener('gamepadconnected', start);
+    start();
+  };
+
+  UP.handleBattleGamepad = function ({ detail,confirm,cancel,step,browse }) {
+    if (!this.battleHasFocus()) return;
+    if (!this.unitSheet.hidden && (detail || cancel)) { this.closeUnitSheet(); return; }
+    if (detail && this.unitSheet.hidden && this.openUnitSheet()) return;
+    if (cancel && this.unitSheet.hidden) {
+      if (this.cutinSkip) this.cutinSkip();
+      else if (this.dom.battleMenu.open) this.dom.battleMenu.open = false;
+      else this.cancelCurrent();
+      return;
+    }
+    const menu = !this.unitSheet.hidden ? this.unitSheet :
+      !this.dom.overlayRoot.hidden ? this.dom.overlayCard :
+      this.dom.battleMenu.open ? this.dom.battleMenu :
+      this.mode === 'action' && !this.commandRoot?.hidden ? this.commandRoot : null;
+    if (menu) {
+      const items = controls(menu);
+      const index = items.indexOf(document.activeElement);
+      if (step && items.length) {
+        const delta = step === 'ArrowUp' || step === 'ArrowLeft' ? -1 : 1;
+        items[index < 0 ? 0 : (index + delta + items.length) % items.length].focus();
+      } else if (confirm) {
+        (items[index] || menu.querySelector('[data-confirm]') || items[0])?.click();
+      }
+      return;
+    }
+    if (this.busy || !this.game.isPlayerPhase()) return;
+    if (browse && this.handleHudBrowse(browse)) return;
+    if (step) {
+      if (this.mode === 'attack') this.cycleAttackTarget(step === 'ArrowLeft' || step === 'ArrowUp' ? -1 : 1);
+      else this.moveMapCursor(directions[step]);
+    }
+    if (confirm) {
+      if (this.mode === 'attack') {
+        if (this.hoveredTargetId) this.confirmAttackTarget();
+        else this.cycleAttackTarget(1);
+      } else {
+        const unit = this.game.getUnit(this.activeId) || this.game.living('player')[0];
+        this.activateMapCell(this.mapCursor || (unit && { x:unit.x, y:unit.y }));
+      }
+    }
   };
 })(window);
 
