@@ -116,9 +116,9 @@
     const enemyLabel=document.getElementById('enemy-label');
     if(enemyLabel)enemyLabel.textContent=training?'史莱姆':'迷途回声';
     const title=document.getElementById('title-btn');
-    if(title){title.textContent=training?'营地':'标题';title.title=training?'结束本次训练':'返回标题页 / 编队';}
+    if(title){title.textContent=training?'返回营地':'返回标题';title.title=training?'结束本次训练':'返回标题页 / 编队';}
     if(this.dom.restartBtn){
-      this.dom.restartBtn.textContent=training?'退出':'重开';
+      this.dom.restartBtn.textContent=training?'退出训练':'重开本关';
       this.dom.restartBtn.title=training?'结束本次训练':'重新开始本关';
     }
   };

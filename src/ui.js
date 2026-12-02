@@ -27,15 +27,6 @@
     tome: '魔'
   };
 
-  const WEAPON_NAME = {
-    gauntlet:'拳套',
-    sword: '剑',
-    lance: '枪',
-    axe: '斧',
-    bow: '弓',
-    tome: '魔法'
-  };
-
   const DELAY = 180;
 
   function columnLabel(x) {
@@ -52,6 +43,11 @@
     return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
+  }
+
+  function infoFold(label, content, group) {
+    return '<details class="info-fold"' + (group ? ' name="' + esc(group) + '"' : '') + '><summary>' +
+      esc(label) + '</summary>' + content + '</details>';
   }
 
   function pct(value) {
@@ -85,9 +81,7 @@
         loadBtn: document.getElementById('load-btn'),
         helpBtn: document.getElementById('help-btn'),
         restartBtn: document.getElementById('restart-btn'),
-        turnNumber: document.getElementById('turn-number'),
-        phaseKicker: document.getElementById('phase-kicker'),
-        turnTitle: document.getElementById('turn-title'),
+        battleMenu: document.getElementById('battle-menu'),
         playerCount: document.getElementById('player-count'),
         enemyCount: document.getElementById('enemy-count'),
         saveNote: document.getElementById('save-note'),
@@ -103,6 +97,10 @@
         bannerSub: document.getElementById('banner-sub'),
         toast: document.getElementById('toast'),
         objectiveText: document.getElementById('objective-text'),
+        terrainReadout: document.getElementById('terrain-readout'),
+        terrainCell: document.getElementById('terrain-readout-cell'),
+        terrainName: document.getElementById('terrain-readout-name'),
+        terrainEffects: document.getElementById('terrain-readout-effects'),
         portraitBlock: document.getElementById('portrait-block'),
         infoPortrait: document.getElementById('info-portrait'),
         portraitBadge: document.getElementById('portrait-badge'),
@@ -170,57 +168,28 @@
     schoolObjectiveText() {
       const g=this.game,limit=g.mission.reinforcementLimit,waves=g.schoolWavesSpawned;
       const status=waves>=limit?'援兵已全部到场':Math.floor(g.turn/3)>waves?'校门援兵等待入场':'下波第 '+(3*(waves+1))+' 回合';
-      return '击败裂空天马 · 第 '+g.turn+' 回合 · 校门援兵 '+Math.min(waves,limit)+'/'+limit+' 波 · '+status;
+      return '击败裂空天马 · 校门援兵 '+Math.min(waves,limit)+'/'+limit+' 波 · '+status;
     }
 
     start() {
-      const mission = this.game.mission;
-      this.dom.missionChapter.textContent = mission.chapter;
-      this.dom.missionTitle.textContent = mission.title;
-      this.dom.missionSub.textContent = mission.subtitle;
-      this.dom.objectiveText.textContent = mission.objective;
-      if(this.game.isTraining)this.dom.objectiveText.textContent=this.trainingObjective();
-      if(this.game.stage===13)this.dom.objectiveText.textContent=this.schoolObjectiveText();
-      if(this.game.stage===12)this.dom.objectiveText.textContent='击败双骑士 · '+this.game.mission.bossIds.filter(id=>this.game.getUnit(id)?.dead).length+'/2 · 敌军剩余 '+this.game.livingCount('enemy')+' 名';
-      if(this.game.stage===11)this.dom.objectiveText.textContent='击败精英战马骑士 · '+(this.game.getUnit('gilded_cavalier')?.dead?'已击败':'北端王座厅')+' · 敌军剩余 '+this.game.livingCount('enemy')+' 名';
-      if(this.game.stage===10)this.dom.objectiveText.textContent='后半段 · 全歼敌军 · 剩余 '+this.game.livingCount('enemy')+' / '+this.game.mission.enemyCount+' 名'+(this.game.subaruJoined?' · 昴已入队':' · 与昴会合');
-      if(this.game.stage===9)this.dom.objectiveText.textContent=this.game.gateOpen?'正在进入本关后半段':this.game.getUnit('rift_pegasus')?.dead?'前半段 · Boss 已击败 · 到北端门旁使用钥匙':'前半段 · 击败裂空天马 → 取得钥匙 → 开门';
-      if(this.game.stage===8)this.dom.objectiveText.textContent='击败幻影 · '+this.game.mission.phantomIds.filter(id=>this.game.getUnit(id)?.dead).length+'/2 · 宝箱 '+this.game.openedChests.length+'/3';
-      if(this.game.stage===6)this.dom.objectiveText.textContent=this.sixthObjectiveText();
-      if(this.game.stage===7)this.dom.objectiveText.textContent='全歼敌军 · 剩余 '+this.game.livingCount('enemy')+' / '+this.game.mission.enemyCount+' 名'+(this.game.nijikaJoined?' · 虹夏已入队':' · 回应虹夏的求助');
+      this.syncMission();
       this.updateAll();
       this.renderIdleInfo();
       this.layoutBoard();
       this.showBanner('第 1 回合', '我方行动 · PLAYER PHASE', 1600);
-      setTimeout(() => {
-        if (!this.busy) this.showToast(C.TEXT.hints.idle, 'info', 2600);
-      }, 620);
       if (this.dom.chapterIntro) {
         this.dom.chapterIntro.addEventListener('click', () => this.finishChapterIntro());
       }
     }
 
-    /** 把关卡标题、任务目标同步到顶部和底部信息栏。 */
+    /** 同步关卡标题与战场目标。 */
     syncMission() {
       const mission = this.game.mission;
       this.syncTrainingChrome?.();
       this.dom.missionChapter.textContent = mission.chapter;
       this.dom.missionTitle.textContent = mission.title;
       this.dom.missionSub.textContent = mission.subtitle;
-      this.dom.objectiveText.textContent = mission.objective;
-      if(this.game.isTraining)this.dom.objectiveText.textContent=this.trainingObjective();
-      if(this.game.stage===13)this.dom.objectiveText.textContent=this.schoolObjectiveText();
-      if(this.game.stage===12)this.dom.objectiveText.textContent='击败双骑士 · '+this.game.mission.bossIds.filter(id=>this.game.getUnit(id)?.dead).length+'/2 · 敌军剩余 '+this.game.livingCount('enemy')+' 名';
-      if(this.game.stage===11)this.dom.objectiveText.textContent='击败精英战马骑士 · '+(this.game.getUnit('gilded_cavalier')?.dead?'已击败':'北端王座厅')+' · 敌军剩余 '+this.game.livingCount('enemy')+' 名';
-      if(this.game.stage===10)this.dom.objectiveText.textContent='后半段 · 全歼敌军 · 剩余 '+this.game.livingCount('enemy')+' / '+this.game.mission.enemyCount+' 名'+(this.game.subaruJoined?' · 昴已入队':' · 与昴会合');
-      if(this.game.stage===9)this.dom.objectiveText.textContent=this.game.gateOpen?'正在进入本关后半段':this.game.getUnit('rift_pegasus')?.dead?'前半段 · Boss 已击败 · 到北端门旁使用钥匙':'前半段 · 击败裂空天马 → 取得钥匙 → 开门';
-      if(this.game.stage===8)this.dom.objectiveText.textContent='击败幻影 · '+this.game.mission.phantomIds.filter(id=>this.game.getUnit(id)?.dead).length+'/2 · 宝箱 '+this.game.openedChests.length+'/3';
-      if(this.game.stage===6)this.dom.objectiveText.textContent=this.sixthObjectiveText();
-      if(this.game.stage===7)this.dom.objectiveText.textContent='全歼敌军 · 剩余 '+this.game.livingCount('enemy')+' / '+this.game.mission.enemyCount+' 名'+(this.game.nijikaJoined?' · 虹夏已入队':' · 回应虹夏的求助');
-      if(this.game.stage===2)this.dom.objectiveText.textContent='星铃 '+this.game.awakenedBells.length+'/3 · 指挥家'+
-        (this.game.getUnit('conductor').dead?'已击败':'待击败');
-      if(this.game.stage===4)this.dom.objectiveText.textContent=this.parkObjectiveText();
-      if(this.game.stage===5)this.dom.objectiveText.textContent='击败东侧铁幕守卫长 · 宝箱 '+this.game.openedChests.length+'/2 · 钥匙持有者 '+this.game.living('enemy').filter(u=>u.drops.includes('chest_key')).length+' 人';
+      this.updateObjective();
       const intro = this.dom.chapterIntro;
       if (intro) {
         const jp = intro.querySelector('.chapter-number-jp');
@@ -372,6 +341,17 @@
       this.dom.loadBtn.addEventListener('click', () => this.askLoadGame());
       this.dom.helpBtn.addEventListener('click', () => this.showHelp());
       this.dom.restartBtn.addEventListener('click', () => this.askRestart());
+      const battleMenu = this.dom.battleMenu;
+      if (battleMenu) {
+        battleMenu.addEventListener('click', (event) => {
+          if (!event.target.closest('button')) return;
+          battleMenu.open = false;
+          battleMenu.querySelector('summary').focus({ preventScroll: true });
+        }, true);
+        document.addEventListener('click', (event) => {
+          if (battleMenu.open && !battleMenu.contains(event.target)) battleMenu.open = false;
+        });
+      }
 
       // 大地图缩放：按钮、重置与 Ctrl + 滚轮；普通滚轮留给视口滚动。
       this.dom.zoomInBtn.addEventListener('click', () => this.setZoom(this.zoom + this.zoomStep));
@@ -447,6 +427,11 @@
           this.cutinSkip();
           return;
         }
+        if (this.dom.battleMenu?.open) {
+          this.dom.battleMenu.open = false;
+          this.dom.battleMenu.querySelector('summary').focus({ preventScroll: true });
+          return;
+        }
         this.cancelCurrent();
         return;
       }
@@ -461,6 +446,19 @@
       }
 
       if (!this.dom.overlayRoot.hidden || this.cutinSkip) return;
+      if (this.mode === 'attack' && !this.busy && (event.target === this.dom.board || event.target === document.body)) {
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          this.cycleAttackTarget(event.key === 'ArrowLeft' ? -1 : 1);
+          return;
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (this.hoveredTargetId) this.confirmAttackTarget();
+          else this.cycleAttackTarget(1);
+          return;
+        }
+      }
       if (/^[1-9]$/.test(event.key)) {
         const unit = this.game.units.filter((u) => u.side === 'player')[Number(event.key) - 1];
         if (unit) { event.preventDefault(); this.chooseParty(unit.id); }
@@ -532,6 +530,17 @@
     updateAll() {
       this.updateChrome();
       this.updateCounts();
+      this.updateObjective();
+      this.refreshEnemyThreat();
+      this.scheduleAutoEndTurn();
+    }
+
+    updateObjective() {
+      if (this.game.stage === 1 && !this.game.isTraining) {
+        const next = this.game.living('player').some(unit => unit.inventory.some(item => item.id === 'courtyard_key' && item.uses > 0))
+          ? '持钥匙开启内庭门' : '夺取内庭钥匙';
+        this.dom.objectiveText.textContent = '击败全部敌军' + (this.game.gateOpen ? '' : ' · ' + next);
+      }
       if(this.game.isTraining)this.dom.objectiveText.textContent=this.trainingObjective();
       if(this.game.stage===2){
         const g=this.game;
@@ -555,8 +564,6 @@
       if(this.game.stage===6)this.dom.objectiveText.textContent=this.sixthObjectiveText();
       if(this.game.stage===7)this.dom.objectiveText.textContent='全歼敌军 · 剩余 '+this.game.livingCount('enemy')+' / '+this.game.mission.enemyCount+' 名'+(this.game.nijikaJoined?' · 虹夏已入队':' · 回应虹夏的求助');
       if(this.game.stage===5)this.dom.objectiveText.textContent='击败东侧铁幕守卫长 · 宝箱 '+this.game.openedChests.length+'/2 · 钥匙持有者 '+this.game.living('enemy').filter(u=>u.drops.includes('chest_key')).length+' 人';
-      this.refreshEnemyThreat();
-      this.scheduleAutoEndTurn();
     }
 
     sixthObjectiveText(){return '向北逼退神秘面具人 · 已召唤 '+this.game.summonedWaves.length+'/4 波 · '+(this.game.maskEscaped?'已传送离开':'王座 HP '+this.game.getUnit('masked_stranger').hp+'/'+this.game.getUnit('masked_stranger').maxHp);}
@@ -566,28 +573,10 @@
       const phase = game.phase;
       const playerPhase = game.isPlayerPhase() && !game.isOver();
       this.dom.phaseBlock.dataset.phase = phase;
-      this.dom.turnNumber.textContent = String(game.turn).padStart(2, '0');
       this.dom.turnLabel.textContent = '第 ' + game.turn + ' 回合';
-
-      if (phase === 'player') {
-        this.dom.phaseLabel.textContent = '我方阶段';
-        this.dom.phaseKicker.textContent = 'PLAYER PHASE';
-        this.dom.turnTitle.textContent = '我方行动';
-      } else if (phase === 'ally') {
-        this.dom.phaseLabel.textContent='友军阶段';this.dom.phaseKicker.textContent='ALLY PHASE';this.dom.turnTitle.textContent='仁菜正在行动';
-      } else if (phase === 'enemy') {
-        this.dom.phaseLabel.textContent = '敌方阶段';
-        this.dom.phaseKicker.textContent = 'ENEMY PHASE';
-        this.dom.turnTitle.textContent = '敌方行动';
-      } else if (phase === 'victory') {
-        this.dom.phaseLabel.textContent = '作战胜利';
-        this.dom.phaseKicker.textContent = 'MISSION COMPLETE';
-        this.dom.turnTitle.textContent = '迷途终有归途';
-      } else {
-        this.dom.phaseLabel.textContent = '作战失败';
-        this.dom.phaseKicker.textContent = 'MISSION FAILED';
-        this.dom.turnTitle.textContent = '声音暂时停驻';
-      }
+      this.dom.phaseLabel.textContent = {
+        player: '我方阶段', ally: '友军阶段', enemy: '敌方阶段', victory: '作战胜利', defeat: '作战失败'
+      }[phase];
 
       this.dom.endTurnBtn.disabled = this.busy || !playerPhase;
       this.dom.saveBtn.disabled = this.busy || (!playerPhase && phase !== 'victory');
@@ -685,8 +674,7 @@
       const actionable = this.game.isPlayerPhase() && !this.busy;
       this.dom.board.classList.toggle('is-actionable', actionable && (this.mode === 'idle' || this.mode === 'move'));
       this.dom.board.classList.toggle('is-attackable', actionable && this.mode === 'attack');
-      if (this.dom.tacticalHint) this.dom.tacticalHint.textContent = this.busy ? C.TEXT.hints.busy :
-        this.game.isOver() ? '心境之旅 · 本场战斗已结束' : C.TEXT.hints[this.game.phase === 'enemy' ? 'enemy' : this.mode] || C.TEXT.hints.idle;
+      if (this.dom.tacticalHint) this.dom.tacticalHint.textContent = actionable ? C.TEXT.hints[this.mode] || '' : '';
     }
 
     setBusy(value) {
@@ -751,11 +739,12 @@
       const inSelection = this.mode === 'move' || this.mode === 'action' || this.mode === 'attack';
       const selectedId = inSelection ? this.activeId : this.inspectedId;
       const renderMode = this.mode === 'move' || this.mode === 'attack' ? this.mode : 'idle';
+      const forecastTarget = this.mode === 'attack' && this.game.getUnit(this.hoveredTargetId);
 
       this.renderer.setView({
         mode: renderMode,
         selectedId,
-        hoverKey: this.hoverKey,
+        hoverKey: forecastTarget ? Grid.key(forecastTarget.x, forecastTarget.y) : this.hoverKey,
         moveTiles: this.mode === 'move' ? this.moveTiles : new Set(),
         attackTiles: this.mode === 'attack' ? this.attackTiles : new Set(),
         enemyThreatTiles: this.game.isPlayerPhase()?this.enemyThreatTiles:new Set(),
@@ -768,59 +757,45 @@
     }
 
     onPointerMove(event) {
-      if (this.busy || !this.game.isPlayerPhase() || (this.mode !== 'move' && this.mode !== 'attack')) {
-        return;
-      }
+      if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
       const cell = this.eventToCell(event);
+      this.renderTerrainReadout(cell);
       if (!cell) return;
+      if (this.mode === 'attack' && event.pointerType !== 'touch') {
+        const target = this.game.unitAt(cell.x, cell.y);
+        if (target && this.targetIds.has(target.id) && this.hoveredTargetId !== target.id) this.showHoverForecast(target);
+      }
+      if (this.mode !== 'move') return;
       const key = Grid.key(cell.x, cell.y);
       if (key !== this.hoverKey) {
         this.hoverKey = key;
-        if (this.mode === 'move' && this.reachable) {
-          const record = this.reachable.get(key);
-          this.previewPath = record && record.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
-        } else {
-          this.previewPath = [];
-        }
+        const record = this.reachable?.get(key);
+        this.previewPath = record?.stoppable ? Pathfinding.getPath(this.reachable, key) : [];
         this.setView();
-      }
-
-      if (this.mode === 'attack') {
-        const target = this.game.unitAt(cell.x, cell.y);
-        if (target && this.targetIds.has(target.id)) {
-          this.showHoverForecast(target);
-        } else if (this.hoveredTargetId) {
-          this.hoveredTargetId = null;
-          if (this.activeId) this.renderAttackSide();
-        }
       }
     }
 
     onPointerLeave() {
       this.hoverKey = null;
       this.previewPath = [];
-      this.hoveredTargetId = null;
-      if (this.mode === 'move' || this.mode === 'attack') this.setView();
-
-      // 鼠标离开棋盘后，底部面板不应停留在“目标预测”状态。
-      if (this.mode === 'attack') {
-        if (this.activeId) this.renderAttackSide();
-      }
+      if (this.mode === 'move') this.setView();
     }
 
     eventToCell(event) {
       const rect = this.dom.board.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const shell = document.getElementById('game-shell');
+      const rotated = !!shell && shell.dataset.rotated === 'true';
+      const cell = MyGO.Viewport.pointToCell(rect, event.clientX, event.clientY, this.game.map.cols, this.game.map.rows,
+        rotated, this.game.stage >= 2 ? this.renderer.projection : null);
+      if (this.mode === 'attack' && cell && this.targetIds.has(this.game.unitAt(cell.x, cell.y)?.id)) return cell;
       if(this.renderer.pickProjectedUnit && (this.mode==='idle'||this.mode==='attack')){
-        const rotated=!!shell&&shell.dataset.rotated==='true';
         const nx=rotated?(event.clientY-rect.top)/rect.height:(event.clientX-rect.left)/rect.width;
         const ny=rotated?(rect.left+rect.width-event.clientX)/rect.width:(event.clientY-rect.top)/rect.height;
         const hit=this.renderer.pickProjectedUnit(nx*this.renderer.logicalWidth,ny*this.renderer.logicalHeight);
         if(hit)return hit;
       }
-      return MyGO.Viewport.pointToCell(rect, event.clientX, event.clientY, this.game.map.cols, this.game.map.rows,
-        !!shell && shell.dataset.rotated === 'true', this.game.stage>=2 ? this.renderer.projection : null);
+      return cell;
     }
 
     /* ============================================================
@@ -831,6 +806,7 @@
       if (this.busy || this.chapterOpen || !this.game.isPlayerPhase()) return;
       const cell = this.eventToCell(event);
       if (!cell) return;
+      this.renderTerrainReadout(cell);
       if(this.game.stage===4&&!this.game.isVisible(cell.x,cell.y)){
         this.showToast('这里还没有被照亮。靠近路灯，在行动菜单中点亮它。','info',2300);return;
       }
@@ -845,7 +821,6 @@
         if (unit && unit.side === 'player') {
           if (unit.acted) {
             this.inspectUnit(unit);
-            this.showToast(unit.name + ' 本回合已经行动过了。', 'info', 1300);
           } else {
             this.selectUnit(unit);
           }
@@ -877,7 +852,11 @@
 
       if (this.mode === 'attack') {
         if (unit && this.targetIds.has(unit.id)) {
-          this.playerAttack(unit);
+          if ((event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) && this.hoveredTargetId !== unit.id) {
+            this.showHoverForecast(unit);
+          } else {
+            this.playerAttack(unit);
+          }
         } else if (unit && unit.side === 'enemy') {
           this.showToast('该目标不在攻击范围内。', 'error', 1500);
         }
@@ -905,7 +884,8 @@
       }
       this.setView();
       this.renderUnitInfo(unit);
-      this.renderMoveSide(unit);
+      this.renderMoveSide();
+      this.renderTerrainReadout(unit);
       this.revealCell(unit.x, unit.y);
     }
 
@@ -953,6 +933,7 @@
       this.attackWeaponId = null;
       unit.combatArtId = null;
       this.mode = 'action';
+      this.hoveredTargetId = null;
       this.previewPath = [];
       this.hoverKey = null;
       this.setView();
@@ -978,6 +959,7 @@
       this.attackWeaponId = weaponId;
       this.actionTargets = targets;
       this.mode = 'attack';
+      this.hoveredTargetId = null;
       this.attackTiles = new Set(
         this.game.getAttackTiles(attacker).map((tile) => Grid.key(tile.x, tile.y))
       );
@@ -987,6 +969,7 @@
       this.setView();
       this.renderUnitInfo(unit);
       this.renderAttackSide();
+      this.dom.board?.focus?.({ preventScroll: true });
     }
 
     revertMove() {
@@ -1007,7 +990,8 @@
       }
       this.setView();
       this.renderUnitInfo(unit);
-      this.renderMoveSide(unit);
+      this.renderMoveSide();
+      this.renderTerrainReadout(unit);
       this.showToast('已撤回移动，可以重新选择落点。', 'info', 1500);
     }
 
@@ -1039,7 +1023,7 @@
         else this.resetSelection();
         return;
       }
-      if (this.mode === 'move') {
+      if (this.mode === 'move' || this.mode === 'idle') {
         this.resetSelection();
       }
     }
@@ -1060,6 +1044,7 @@
       this.hoverKey = null;
       this.hoveredTargetId = null;
       this.inspectedId = null;
+      this.renderTerrainReadout(null);
       this.setView();
       if (!opts.silent) this.renderIdleInfo();
     }
@@ -1093,6 +1078,8 @@
       ctx.imageSmoothingEnabled = false;
       if(this.game.isTraining&&MyGO.TrainingArt){
         MyGO.TrainingArt.drawGround(ctx,{rows:1,cols:1,tiles:[[terrainId]]});
+      }else if(this.game.stage===13&&['heal_tile','avoid_tile'].includes(terrainId)&&MyGO.SchoolArt){
+        MyGO.SchoolArt.drawSupportTile(ctx,0,0,terrainId==='heal_tile');
       }else if(this.game.stage>=7&&MyGO.LivehouseArt){
         ctx.fillStyle=terrainId==='wall'?'#56343c':terrainId==='road'?'#25222e':'#38323b';ctx.fillRect(0,0,32,32);
         ctx.strokeStyle='#64545a';ctx.strokeRect(1,1,30,30);ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(32,16);ctx.stroke();
@@ -1136,19 +1123,13 @@
       this.dom.infoName.textContent = unit.name;
       const weapon = unit.weapon;
       const tags = [
-        '<span class="tag ' + (unit.side === 'ally' ? 'side-ally' : unit.side === 'player' ? 'side-player' : 'side-enemy') + '">' +
-          (unit.side === 'ally' ? '友军 · 不可操控' : unit.side === 'player' ? '我方' : '敌方') + '</span>',
-        '<span class="tag">' + esc(unit.className) + '</span>',
-        '<span class="tag">' + esc(WEAPON_NAME[weapon.type] || '武器') + '</span>'
+        '<span class="tag">' + esc(unit.className) + '</span>'
       ];
       if(this.game.stage===6&&unit.id==='masked_stranger')tags.push('<span class="tag gold">致命伤锁血 1 HP · 随后传送</span>');
-      if (unit.boss) tags.push('<span class="tag gold">首领</span>');
-      if(unit.side==='player')tags.push('<span class="tag">EXP '+(unit.level>=99?'MAX':unit.exp+' / '+MyGO.Growth.required(unit.level))+'</span>');
       if(unit.inventory.some(i=>i.id==='chest_key'))tags.push('<span class="tag gold">宝箱钥匙</span>');
       if(unit.inventory.some(i=>i.id==='strange_door_key'))tags.push('<span class="tag gold">奇怪的门的钥匙</span>');
-      if(unit.tags.includes('armor'))tags.push('<span class="tag">重装 · 高守备低魔防</span>');
-      if(unit.tags.includes('flying'))tags.push('<span class="tag">飞行 · 可越水 · 弓特效弱点</span>');
-      if(this.game.stage===5&&unit.boss)tags.push('<span class="tag gold">掉落：中级转职证＋钢斧</span>');
+      if(unit.tags.includes('armor'))tags.push('<span class="tag">重装</span>');
+      if(unit.tags.includes('flying'))tags.push('<span class="tag">飞行</span>');
       if (unit.key) tags.push('<span class="tag gold">钥匙</span>');
       if (unit.inventory.some(i => i.id === 'courtyard_key')) tags.push('<span class="tag gold">内庭钥匙</span>');
       if (unit.dormant && !this.game.gateOpen) tags.push('<span class="tag">沉眠</span>');
@@ -1169,17 +1150,20 @@
         : weapon.range[0] + '–' + weapon.range[1] + ' 格';
 
       this.dom.infoBody.innerHTML = [
-        '<div class="unit-subline">',
-        unit.side==='enemy'&&unit.guardRadius ? '<small>接近至警戒距离，或攻击任一成员，整队持续追击。距离按地形移动消耗计算。</small>' : '',
-        '  <span class="weapon-mark">' + esc(WEAPON_GLYPH[weapon.type] || '兵') + '</span>',
-        '  <span class="weapon-line">' + esc(weapon.name) + ' · ' + (magic ? '魔法' : '物理') +
-          ' · 射程 ' + weaponRange + ' · 威力 ' + weapon.might + '</span>',
-        '</div>',
         '<div class="hp-line">',
         '  <span class="hp-caption">HP</span>',
         '  <div class="hp-meter"><div class="hp-fill ' + hpClass + '" style="width:' + pct(hpRatio) + '%"></div></div>',
         '  <span class="hp-values"><b>' + unit.hp + '</b><span> / ' + unit.maxHp + '</span></span>',
         '</div>',
+        '<div class="unit-subline">',
+        '  <span class="weapon-mark">' + esc(WEAPON_GLYPH[weapon.type] || '兵') + '</span>',
+        '  <span class="weapon-line"><strong>' + esc(weapon.name) + '</strong> · ' + (magic ? '魔法' : '物理') +
+          ' · 射程 ' + weaponRange + '</span>',
+        '</div>',
+        infoFold('详细属性', [
+        '<div class="unit-progression"><span>武器威力 <b>' + weapon.might + '</b></span>' +
+          (unit.side==='player'?'<span>EXP <b>'+(unit.level>=99?'MAX':unit.exp+' / '+MyGO.Growth.required(unit.level))+'</b></span>':'') +
+          (unit.tags.includes('flying')?'<span>可越水 · 弓特效弱点</span>':'') + '</div>',
         '<div class="stat-grid">',
         '  <div class="stat' + (magic ? '' : ' accent') + '"><i>力量</i><b>' + unit.str + ((MyGO.Talents?.strBonus(unit,this.game.map)||0)?'<small>+'+MyGO.Talents.strBonus(unit,this.game.map)+' '+(unit.id==='xueyue'?'剑意':'护灯')+'</small>':'') + '</b></div>',
         '  <div class="stat' + (magic ? ' accent' : '') + '"><i>魔力</i><b>' + unit.mag + '</b></div>',
@@ -1195,21 +1179,21 @@
         '  <span>命中率 <b>' + Combat.hitOf(unit) + '</b></span>',
         '  <span>基础暴击率 <b>' + Combat.critRateOf(unit) + '%</b></span>',
         '  <span>必杀回避 <b>' + Combat.critAvoidOf(unit) + '</b></span>',
-        '  <span>伤害类型 <b>' + (magic ? '魔法' : '物理') + '</b></span>',
         '  <span>' + (magic ? '战斗魔防' : '战斗守备') + ' <b>' + defense + '</b></span>',
         '  <span>回避 <b>' + avoid + '</b></span>',
         '  <span>攻速 AS <b>' + Combat.attackSpeedOf(unit,this.game.map) + '</b></span>',
-        '  <span>脚下 <b>' + esc(terrain.name) + '</b></span>',
+        '  <span>脚下 <b>' + esc(this.displayTerrain(unit.x, unit.y).name) + '</b></span>',
         '  <span>地形闪避 <b>+' + terrain.avoid + '</b></span>',
         '  <span>地形守备 <b>' + (magic ? '—' : '+' + terrain.def) + '</b></span>',
         '</div>'
+        ].join('')),
+        unit.side !== 'enemy' ? infoFold('天赋与职业进度', '<div class="unit-growth"></div>') : ''
       ].join('');
     }
 
-    renderMoveSide(unit) {
-      this.dom.contextTitle.textContent = '选择移动落点';
-      this.dom.contextText.innerHTML =
-        '移动力 <strong>' + unit.move + '</strong> · 点击蓝格移动，点击自身原地行动。';
+    renderMoveSide() {
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
       this.setActions([
         {
           label: '原地行动',
@@ -1229,12 +1213,8 @@
         ? [...new Set(this.game.getAttackOptions(unit).flatMap(option => option.targets))]
         : this.game.getAttackableEnemies(unit);
       this.actionTargets = targets;
-      this.dom.contextTitle.textContent = '行动选择';
-      const targetHint = targets.length
-        ? '当前可攻击 <strong>' + targets.length + '</strong> 名敌人：' + esc(targets.map((t) => t.shortName).join('、')) + '。'
-        : '当前攻击范围内没有敌人。可以待机，或撤回移动重新选位。';
-      this.dom.contextText.innerHTML =
-        targetHint + (targets.length ? '<span class="hint-line">攻击时会标出所选武器的射程。</span>' : '');
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
       if(this.game.canActivateResonance(unit)) this.dom.contextText.innerHTML=
         '唤醒共鸣会消耗本次行动，永久开启中央四格浅滩（移动消耗 2）。';
       if(this.game.canAwakenBell(unit))this.dom.contextText.innerHTML=
@@ -1315,22 +1295,40 @@
 
     renderAttackSide() {
       const attacker = this.getAttackUnit();
-      this.dom.contextTitle.textContent = '选择攻击目标';
-      const names = this.actionTargets.map((target) => target.name).join('、');
-      this.dom.contextText.innerHTML =
-        '本次攻击：<strong>' + esc(attacker.weapon.name) + '</strong>。点击红色范围内的敌人。' +
-        '<span class="hint-line">目标：' + esc(names) + '</span>';
+      this.dom.contextTitle.textContent = '交战预告';
+      this.dom.contextText.textContent = attacker.weapon.name + ' · ' + this.actionTargets.length + ' 个可攻击目标';
       this.setActions([
         {
-          label: '返回行动',
-          className: 'primary',
-          onClick: () => this.enterActionMode()
+          label: '确认攻击',
+          className: 'primary confirm-attack',
+          disabled: true,
+          onClick: () => this.confirmAttackTarget()
         },
         {
-          label: '待机',
-          onClick: () => this.waitActiveUnit()
+          label: this.actionTargets.length === 1 ? '查看目标' : '切换目标',
+          onClick: () => this.cycleAttackTarget(1)
+        },
+        {
+          label: '返回行动',
+          onClick: () => this.enterActionMode()
         }
       ]);
+    }
+
+    cycleAttackTarget(direction) {
+      const targets = this.actionTargets;
+      if (this.mode !== 'attack' || this.busy || !targets.length) return;
+      const current = targets.findIndex(target => target.id === this.hoveredTargetId);
+      const index = current < 0 ? (direction > 0 ? 0 : targets.length - 1) : (current + direction + targets.length) % targets.length;
+      const target = targets[index];
+      if (target.id !== this.hoveredTargetId) this.showHoverForecast(target);
+      this.revealCell(target.x, target.y);
+      this.renderTerrainReadout(target);
+    }
+
+    confirmAttackTarget() {
+      if (this.mode !== 'attack' || !this.targetIds.has(this.hoveredTargetId)) return;
+      this.playerAttack(this.game.getUnit(this.hoveredTargetId));
     }
 
     showHoverForecast(target) {
@@ -1343,22 +1341,31 @@
         return;
       }
       this.hoveredTargetId = target.id;
-      const damageText=id=>{const values=preview.order.filter(s=>s.attackerId===id).map(s=>s.damage);return new Set(values).size>1?values.join(' → '):values.length?values[0]+(values.length>1?' ×'+values.length:''):'0';};
-      this.dom.contextTitle.textContent = '攻击预告 · ' + target.name;
-      this.dom.contextText.innerHTML =
-        '<div class="forecast-strip"><span>命中 HIT<b>' + preview.hit + '%</b></span>' +
-        '<span>伤害 DMG<b class="damage">' + damageText(active.id) + '</b></span>' +
-        '<span>暴击 CRT<b>' + preview.crit + '%</b></span></div>' +
-        '<span class="hint-line">' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) +
-        ' · 地形回避 +' + preview.terrainAvoid + '</span>' +
-        (preview.canCounter ? '<div class="forecast-strip counter-forecast"><span>反击命中<b>' + preview.counter.hit + '%</b></span>' +
-          '<span>反击伤害<b class="damage">' + damageText(target.id) + '</b></span>' +
-          '<span>反击暴击<b>' + preview.counter.crit + '%'+(preview.counter.critAfterDodge!==undefined?'（闪避后 '+preview.counter.critAfterDodge+'%）':'')+'</b></span></div>'
-          : '<span class="hint-line">无法反击 · ' + esc(preview.counterReason) + '</span>') +
-        '<span class="hint-line">攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed +
-        ' · ' + preview.order.map(s => (s.attackerId === active.id ? '我方' : '敌方') +
+      const damageText = id => {
+        const values = preview.order.filter(strike => strike.attackerId === id).map(strike => strike.damage);
+        if (new Set(values).size > 1) return values.join(' → ');
+        return values.length > 1 ? values[0] + ' ×' + values.length : String(values[0] ?? 0);
+      };
+      const forecastRow = (unit, side, label, stats) =>
+        '<section class="forecast-row" data-side="' + side + '"><header><span>' + label + '</span><strong>' + esc(unit.name) +
+        '</strong><span>HP <b>' + unit.hp + '/' + unit.maxHp + '</b></span></header>' +
+        (stats ? '<div class="forecast-weapon">' + esc(unit.weapon.name) + '</div>' +
+          '<dl class="forecast-values"><div><dt>伤害</dt><dd>' + damageText(unit.id) + '</dd></div>' +
+          '<div><dt>命中</dt><dd>' + stats.hit + '%</dd></div><div><dt>暴击</dt><dd>' + stats.crit + '%</dd></div></dl>'
+          : '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>') + '</section>';
+      const strikeOrder = preview.order.map(s => (s.attackerId === active.id ? '我方' : '敌方') +
           (s.kind === 'counter' ? '反击' : s.kind === 'followup' ? '追击' : '首击')+(s.resourceConditional?'（须触发幸运女孩保留次数）':'')).join(' → ') +
-        '<br>任一方被击倒，后续攻击取消。</span>';
+        '。任一方被击倒，后续攻击取消。';
+      this.dom.contextText.innerHTML = '<div class="combat-forecast">' +
+        forecastRow(active, 'player', '攻击', preview) +
+        forecastRow(target, 'enemy', '反击', preview.canCounter ? preview.counter : null) +
+        infoFold('交战细节', '<p>' + esc(preview.damageTypeName) + ' · ' + esc(preview.triangleLabel) + ' · 地形闪避 +' +
+          preview.terrainAvoid + '</p><p>攻速 ' + preview.attackSpeed + ' / ' + preview.defenderAttackSpeed + '</p><p>' +
+          strikeOrder + '</p>' + (preview.counter?.critAfterDodge !== undefined ? '<p>闪避触发后反击暴击 ' + preview.counter.critAfterDodge + '%</p>' : '')) +
+        '</div>';
+      const confirm = this.dom.actionButtons?.querySelector('.confirm-attack');
+      if (confirm) confirm.disabled = false;
+      if (this.renderer) this.setView();
     }
 
     renderIdleInfo() {
@@ -1372,20 +1379,16 @@
 
       this.dom.portraitBlock.dataset.side = 'terrain';
       this.dom.portraitBadge.textContent = '战场';
-      this.dom.portraitLevel.textContent = 'M0'+this.game.stage;
+      this.dom.portraitLevel.textContent = '';
       this.drawTerrainPortrait(this.dom.infoPortrait, 'plain');
-      this.dom.infoName.textContent = this.game.mission.title;
-      this.dom.infoTags.innerHTML = [
-        '<span class="tag gold">' + esc(this.game.mission.chapter) + '</span>',
-        '<span class="tag">' + esc(this.game.mission.mapName) + '</span>',
-        '<span class="tag">第 ' + this.game.turn + ' 回合</span>'
-      ].join('');
+      this.dom.infoName.textContent = this.game.mission.mapName;
+      this.dom.infoTags.innerHTML = '';
       const open = this.game.gateOpen;
       const steps = this.game.isTraining?[
         ['双人演练','前进接近史莱姆，利用柱子和休憩据点分散围攻。'],
         ['职业经验 ×'+this.game.masteryMultiplier,'每次交战按 '+this.game.masteryMultiplier+' 倍职业经验结算，途中不获得等级经验。'],
         ['清除全部史莱姆','完成后两位同伴各领取一次同级击破的等级经验；两位都倒下则提前结束。']
-      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进，利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。右上角显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败；右上角显示剩余敌人。']]:this.game.stage===6?[
+      ]:this.game.stage===13?[['从学校大门出发','沿中央步道向主楼推进。绿色十字地砖回合开始回复20%生命，蓝色羽纹地砖使地面单位闪避＋20；利用花圃和两翼校舍分流骑兵。'],['留意身后追兵','第3、6、9、12回合开始，校门各出现两名天马与一名骑兵，最多4波；援兵天马分别携带调合药和装备，点击查看掉落。'],['击败裂空天马','北侧主楼前的苍蓝天马为Boss，击败即可通关。无需全歼援军；用魔法突破重装，用弓应对天马。']]:this.game.stage===12?[['绕墙过桥','南侧两桥与中段错位桥相连，围墙切断直路。天马能越过水道，所有兵种均不能穿墙。'],['守住桥头','骑兵沿通道突击，天马可以跨水侧袭；使用威胁范围确认安全站位，圣泉可回复生命。'],['击败两名统领','北侧西翼裂空天马与东翼战马统领都要击败。弓对付飞行，魔法突破重装。']]:this.game.stage===11?[['突破宫门','沿中央红毯推进，或从立柱两侧回廊迂回。'],['防备骑兵突击','战马骑士移动7格，先查看威胁范围；魔法突破重装，弓应对天马。'],['击败金鬃卫长','王座前的金甲白马为精英Boss，击败即可通关。两侧圣泉可提供据点防护与回复。']]:this.game.stage===10?[['与昴会合','开场对话后昴直接入队，可施法攻击并支援队伍。'],['辨认真正的仁菜','紫黑色幻影是拳斗士，钢拳套具有连续攻击。保护脆弱后排，集中火力应对。'],['清除所有敌人','幻影倒下后仍须击败四周幻兵、重装与天马。右上角显示剩余敌人数量。']]:this.game.stage===9?[['向门推进','沿中央地毯北上，利用音箱与乐器架分流敌人。'],['击败裂空天马','苍蓝羽光与双环光晕标记 Boss。弓对飞行有效；击败后获得门的钥匙与钢枪。'],['打开奇怪的门','击败 Boss 后仍可行动。队员走到最北端门旁使用钥匙；运输队与暂存中的门钥匙也可直接使用。开门后继续本关，与昴会合并全歼后半段敌军。']]:this.game.stage===8?[['击败两名幻影','向舞台最深处推进，同时击败术士爽世之影与佣兵灯之影即可获胜。'],['破甲与防空','重装高守备低魔防，使用魔法；携钥天马机动很高，注意弓的飞行特效。'],['三个宝箱','三名携钥天马各掉一把钥匙。西箱中级转职证，东箱1500 G，后台钢剑。击败最后一名幻影前完成搜宝。']]:this.game.stage===7?[['回应求助','开场回应虹夏后，她立即成为可操控同伴。'],['清理演出厅','利用两侧通道绕过设备，逐组击败失真回声。'],['夺回舞台','舞台上的敌人也要全部击败；右上角显示剩余敌人。']]:this.game.stage===6?[
         ['沿中央林荫道向北','从南部中央出发，穿过池塘、长椅与花圃，到达十八盏宫廷立灯围绕的王座。滚轮或触摸拖动纵向查看地图，点击同伴自动跟随。'],
         ['防备暗幕召唤','推进越过四个区段后，敌方阶段每轮最多召唤一波，混合普通兵、重装和天马。新援军当轮不行动。'],
         ['保持队形并应对兵种','援军会在队伍附近出现。用弓防空、用魔法破甲，保护后排并利用休憩据点恢复。'],
@@ -1414,65 +1417,81 @@
         ['推开封闭的门', open ? '内庭南门已经开启。' : '让钥匙持有者走到内庭门旁，确认使用钥匙开门。'],
         ['与雪月交锋', '击败剑士雪月与全部敌人；通关后招募雪月，第二关加入队伍。']
       ];
-      this.dom.infoBody.innerHTML = '<div class="mission-info"><strong>胜利条件</strong><p>' +
-        esc(this.game.mission.objective) + '</p></div><ol class="seal-progress">' +
-        steps.map((step, i) => '<li class="' + (this.game.stage === 1 && (open ? i === 2 : i === 0) ? 'is-current' : '') + '"><i><b>' + (i + 1) +
-          '</b></i><div><strong>' + esc(step[0]) + '</strong><small>' + esc(step[1]) + '</small></div></li>').join('') +
-        '</ol>'+(this.game.stage===2?'<div class="bell-directory">'+this.game.mission.bells.map((b,i)=>
+      const objective = this.game.mission.objective;
+      const fullObjective = objective !== this.dom.objectiveText?.textContent
+        ? '<p class="mission-rule">' + esc(objective) + '</p>' : '';
+      const route = '<ol class="mission-steps">' + steps.map(step =>
+        '<li><strong>' + esc(step[0]) + '</strong><p>' + esc(step[1]) + '</p></li>').join('') + '</ol>';
+      const bells = this.game.stage===2?'<div class="bell-directory">'+this.game.mission.bells.map((b,i)=>
           '<button type="button" data-bell-focus="'+b.id+'">'+(this.game.awakenedBells.includes(b.id)?'✓ ':'')+(i+1)+' · '+esc(b.name)+
-          ' <small>'+columnLabel(b.x)+(b.y+1)+'</small></button>').join('')+'</div>':'')+
-        (this.game.isTraining?'':'<div class="mission-quote">“即使声音被封闭，我也想再相信一次。”</div>');
+          ' <small>'+columnLabel(b.x)+(b.y+1)+'</small></button>').join('')+'</div>':'';
+      this.dom.infoBody.innerHTML = infoFold('作战指引', fullObjective + route) +
+        (bells ? infoFold('星铃位置', bells) : '');
       if(this.game.stage===2)this.dom.infoBody.querySelectorAll('[data-bell-focus]').forEach(button=>button.addEventListener('click',()=>{
         const b=this.game.mission.bells.find(b=>b.id===button.dataset.bellFocus);
         this.revealCell(b.x,b.y);this.renderTerrainInfo(b.x,b.y);
       }));
-      this.dom.contextTitle.textContent = '行动指引';
-      this.dom.contextText.innerHTML =
-        C.TEXT.hints.idle +
-        '<span class="hint-line">' +
-        (this.game.isTraining||this.game.stage>=5?this.game.mission.gateHint:this.game.stage===4?'找到路灯后在灯旁选择「点亮路灯」，留意随之传来的声音方向。黑暗中的敌人会主动靠近，也会被点灯声惊动，请安排掩护。':this.game.stage === 3
-          ? '仁菜位于南部中央，绿色友军由 AI 控制。请尽快赶到她身边；仁菜阵亡仍可通关，但永久失去招募机会。'
-          : this.game.stage === 2
-          ? '五处星铃任选三处 + 击败指挥家。中央集市便于转线，花林提供掩护；沿房舍外侧可绕开部分警戒队。点击编号星铃查看位置。'
-          : (this.game.gateOpen
-            ? '大门已开启。进入庭院，击破首领与全部敌人。'
-            : '敌人分区警戒：沿可通行地形接近，或攻击任一成员会惊动整队。点击敌人查看警戒距离；据点可以回复 HP。')) +
-        '</span>';
-      this.setActions([
-        ...(this.game.stage===3 ? [{label:'查看仁菜 · 救援目标',onClick:()=>this.inspectUnit(this.game.getUnit('nina'))}] : []),
-        {
-          label: '玩法说明',
-          onClick: () => this.showHelp()
-        }
-      ]);
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
+      this.setActions(this.game.stage === 3 ? [
+        { label: '查看救援目标 · 仁菜', onClick: () => this.inspectUnit(this.game.getUnit('nina')) }
+      ] : []);
     }
 
     renderEnemyPhaseInfo() {
       this.dom.portraitBlock.dataset.side = 'enemy';
       this.dom.portraitBadge.textContent = '敌方';
-      this.dom.portraitLevel.textContent = 'ACT';
+      this.dom.portraitLevel.textContent = '';
       this.drawTerrainPortrait(this.dom.infoPortrait, 'mountain');
-      this.dom.infoName.textContent = '迷途回声正在行动';
-      this.dom.infoTags.innerHTML =
-        '<span class="tag side-enemy">敌方阶段</span><span class="tag">自动行动</span>';
-      this.dom.infoBody.innerHTML =
-        '<div class="mission-info">敌方会优先接近最近的单位；距离相同时，优先攻击当前 HP 最低的目标。' +
-        '<div class="mission-quote">请稍候，战斗结算需要确认时页面会暂停。</div></div>';
-      this.dom.contextTitle.textContent = 'ENEMY PHASE';
-      this.dom.contextText.innerHTML = '迷途回声正在逼近，请留意同伴的生命值。' +
-        '<span class="hint-line">同伴存活且射程覆盖敌人时会自动反击；已行动仍可反击。攻速差至少 4 可追击。</span>';
-      this.setActions([{ label: '敌方行动中…', disabled: true }]);
+      this.dom.infoName.textContent = '敌方行动中';
+      this.dom.infoTags.innerHTML = '';
+      this.dom.infoBody.innerHTML = '';
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
+      this.setActions([]);
     }
 
-    renderTerrainInfo(x, y) {
+    displayTerrain(x, y) {
       const rawTerrain = this.game.getTerrain(x, y);
       const names={plain:['排练室地毯','室内地毯，移动消耗 1。'],road:['中央导向地毯','沿地毯向北推进，最北端是奇怪的门。'],wall:['隔音墙 / 排练设备','吸音墙与固定设备无法通行。'],gate:['奇怪的门','击败裂空天马取得钥匙后，队员站在门旁选择开门。钥匙在运输队或暂存中也可使用。'],gateOpen:['开启的奇怪的门','钥匙已化作光芒，出口开启。']};
       if(this.game.stage===10)names.gateOpen=['回环之门','门后依然是同一间排练室。本关需击败全部敌人，无需再次使用钥匙。'];
       if(this.game.stage===11)Object.assign(names,{plaza:['宫殿大理石地面','金白色大理石大厅，可通行。'],road:['宫廷红毯','通往北端王座厅的中央大道。'],wall:['宫墙与立柱','不可通行；骑兵与飞行单位也无法穿过。'],fort:['宫廷圣泉','守备＋2、回避＋10；我方回合开始回复20%生命。']});
-      if(this.game.stage===13)Object.assign(names,{plain:['校园草坪','可通行的校园草地，移动消耗1。'],road:['学园步道','通向主楼的石砖步道，移动消耗1。'],plaza:['学园前庭','校园广场，移动消耗1。'],wall:['校舍与花圃','不可通行，飞行也不能穿越校舍。'],fort:['休憩长椅','守备＋2、回避＋10；我方阶段开始回复20%生命。']});
+      if(this.game.stage===13)Object.assign(names,{plain:['校园草坪','可通行的校园草地，移动消耗1。'],road:['学园步道','通向主楼的石砖步道，移动消耗1。'],plaza:['学园前庭','校园广场，移动消耗1。'],wall:['校舍与花圃','不可通行，飞行也不能穿越校舍。'],fort:['休憩长椅','守备＋2、回避＋10；我方阶段开始回复20%生命。'],heal_tile:['回复地砖','绿色十字标记。我方阶段开始回复最大HP的20%（向上取整），不超过生命上限；移动消耗1。'],avoid_tile:['闪避地砖','蓝色羽纹标记。地面单位闪避＋20，移动消耗1；飞行不享受此地形加成。']});
       if(this.game.stage===12)Object.assign(names,{plain:['御苑草坪','可通行的宫廷草坪，移动消耗1。'],plaza:['御苑石坪','宫廷铺装，移动消耗1。'],road:['御苑步道','绕过花墙、通往桥梁的步道。'],wall:['御苑围墙与花圃','不可通行，飞行单位也不能穿越。'],water:['御苑水道','地面单位不可进入；飞行单位移动消耗1。'],bridge:['宫廷石桥','跨越水道的通道，地面与飞行单位均可通过。'],fort:['御苑圣泉','守备＋2、回避＋10；我方阶段开始回复20%生命。']});
       const local=this.game.stage>=9?names[rawTerrain.id]:null;
-      const terrain=local?{...rawTerrain,name:local[0],desc:local[1]}:rawTerrain;
+      return local?{...rawTerrain,name:local[0],desc:local[1]}:rawTerrain;
+    }
+
+    terrainEffects(terrain, movementCost = terrain.moveCost) {
+      if (terrain.id === 'water') return ['仅飞行可通行', '移动 1'];
+      if (terrain.blocked) return ['不可通行'];
+      const effects = ['移动 ' + movementCost];
+      if (terrain.avoid) effects.push('地面闪避 +' + terrain.avoid);
+      if (terrain.def) effects.push('地面守备 +' + terrain.def);
+      const heal = terrain.healRate || (terrain.id === 'fort' ? 0.2 : 0);
+      if (heal) effects.push('我方阶段开始回复 ' + Math.round(heal * 100) + '% HP');
+      return effects;
+    }
+
+    renderTerrainReadout(cell, terrain) {
+      const readout = this.dom?.terrainReadout;
+      if (!readout) return;
+      readout.hidden = !cell;
+      if (!cell) return;
+      const { x, y } = cell;
+      const coordinate = columnLabel(x) + (y + 1);
+      const visible = this.game.stage !== 4 || this.game.isVisible(x, y);
+      const tile = visible ? (terrain || this.displayTerrain(x, y)) : null;
+      const mover = this.mode === 'move' && this.game.getUnit(this.activeId);
+      const movementCost = mover && tile ? Grid.movementCost(this.game.map, mover, x, y) : tile?.moveCost;
+      this.dom.terrainCell.textContent = coordinate;
+      this.dom.terrainName.textContent = tile ? tile.name : '未照亮';
+      this.dom.terrainEffects.textContent = tile ? this.terrainEffects(tile, movementCost).join(' · ') : '';
+    }
+
+    renderTerrainInfo(x, y) {
+      const terrain = this.displayTerrain(x, y);
+      this.renderTerrainReadout({ x, y }, terrain);
       const bell=this.game.bellAt(x,y);
       const chest=[5,8].includes(this.game.stage)?this.game.mission.chests.find(c=>c.x===x&&c.y===y):null;
       this.dom.portraitBlock.dataset.side = 'terrain';
@@ -1480,25 +1499,17 @@
       this.dom.portraitLevel.textContent = columnLabel(x) + (y + 1);
       this.drawTerrainPortrait(this.dom.infoPortrait, terrain.id);
       this.dom.infoName.textContent = chest?chest.name:bell ? bell.name : terrain.name;
-      this.dom.infoTags.innerHTML =
-        '<span class="tag gold">地形</span>' +
-        '<span class="tag">坐标 ' + columnLabel(x) + (y + 1) + '</span>' +
-        '<span class="tag">' + (terrain.blocked ? '不可通行' : '可通行') + '</span>';
+      this.dom.infoTags.innerHTML = '';
       this.dom.infoBody.innerHTML = [
         '<div class="terrain-info">',
-        '  <div class="terrain-name-line"><strong>' + esc(terrain.name) + '</strong></div>',
-        '  <div class="terrain-desc">' + esc(terrain.desc) + '</div>',
         '  <div class="effect-chips">',
-        '    <span class="effect-chip">移动消耗 ' + (terrain.blocked ? '—' : terrain.moveCost) + '</span>',
-        '    <span class="effect-chip">闪避 +' + terrain.avoid + '</span>',
-        '    <span class="effect-chip">守备 +' + terrain.def + '</span>',
+        this.terrainEffects(terrain).map(effect => '<span class="effect-chip">' + esc(effect) + '</span>').join(''),
         '  </div>',
+        infoFold('地形说明', '<p>' + esc(terrain.desc) + '</p>'),
         '</div>'
       ].join('');
-      this.dom.contextTitle.textContent = '地形情报';
-      this.dom.contextText.innerHTML =
-        '单位站上该格时获得对应加成；攻击判定读取<strong>防守方</strong>脚下的地形。' +
-        '<span class="hint-line">点击空地查看地形，点击其他单位切换情报。</span>';
+      this.dom.contextTitle.textContent = '';
+      this.dom.contextText.textContent = '';
       if(chest)this.dom.contextText.innerHTML=this.game.openedChests.includes(chest.id)?'这只宝箱已经开启。':'持有宝箱钥匙的我方角色站在宝箱上或相邻1格，在行动菜单选择开箱。内容：'+(chest.gold?chest.gold+' G':MyGO.Inventory.item(chest.item).name)+'。击败携带钥匙的天马骑士可获得钥匙。';
       if(bell)this.dom.contextText.innerHTML=this.game.awakenedBells.includes(bell.id)
         ? '这处星铃已唤醒。当前进度 '+this.game.awakenedBells.length+'/3。'
@@ -1506,11 +1517,7 @@
       this.setActions([
         {
           label: '返回任务',
-          onClick: () => {
-            this.inspectedId = null;
-            this.setView();
-            this.renderIdleInfo();
-          }
+          onClick: () => this.resetSelection()
         }
       ]);
     }
@@ -1534,7 +1541,7 @@
       this.enemyThreatTiles=showing?this.game.getEnemyThreatTiles(unit):new Set();
       if(this.mode==='idle')this.inspectUnit(unit);
       else this.setView();
-      this.showToast(showing?(this.enemyThreatTiles.size?'橙色格：'+unit.name+'移动后可攻击的范围。再次点击该敌人可关闭。':unit.name+'当前没有可覆盖的攻击格。再次点击可取消查看。'):'已关闭敌方攻击范围。','info',2300);
+      this.showToast(showing?(this.enemyThreatTiles.size?unit.name+' · 攻击覆盖已标出':unit.name+' · 无可覆盖格'):'已关闭攻击覆盖','info',1800);
     }
 
     inspectUnit(unit) {
@@ -1543,38 +1550,34 @@
       this.setView();
       this.renderUnitInfo(unit);
       const enemy = unit.side === 'enemy';
-      this.dom.contextTitle.textContent = enemy ? '敌方情报' : '单位情报';
-      let detail = '“' + esc(unit.quote) + '”';
+      this.dom.contextTitle.textContent = '';
+      let detail = unit.quote ? '<p>“' + esc(unit.quote) + '”</p>' : '';
+      let drops = '';
       if (enemy) {
         if(unit.guardGroup) {
           const groupName={west:this.game.stage===3?'西侧花巷':'西岸',north:'北桥',south:this.game.stage===3?'南部围兵':'南桥',siege:'广场围攻队',avenue:'中央大道',east:'东侧花巷',key:'钥匙区',approach:'内庭前沿',inner:'内庭',
             'moon-west':'西侧花屋','moon-southwest':'南方约定屋','moon-market':'中央集市',
             'moon-north':'北方回忆屋','moon-east':'东侧心愿屋','moon-stage':'晨光露台'}[unit.guardGroup]||'此区域';
-          detail+='<span class="hint-line">所属警戒队：'+groupName+' · '+
+          detail+='<p>警戒队 · '+groupName+' · '+
             this.game.living('enemy').filter(u=>u.guardGroup===unit.guardGroup).length+' 人。'+
-            (unit.alerted?'全队已惊动，持续追击。':this.game.stage===3&&unit.guardGroup==='south'?'第四回合全面逼近；提前接近或攻击也会惊动守卫。':unit.guardRadius?'接近 '+unit.guardRadius+' 移动点内或攻击任一队员，会惊动全队。':this.game.stage===3?'开场即与仁菜交战。':'开门后行动。')+'</span>';
+            (unit.alerted?'全队已惊动，持续追击。':this.game.stage===3&&unit.guardGroup==='south'?'第四回合全面逼近；提前接近或攻击也会惊动守卫。':unit.guardRadius?'进入 '+unit.guardRadius+' 移动点内或攻击任一队员，会惊动全队。距离按地形移动消耗计算。':this.game.stage===3?'开场即与仁菜交战。':'开门后行动。')+'</p>';
         }
-        if([5,8,9,13].includes(this.game.stage)&&unit.drops.length)detail+='<span class="hint-line">击败掉落：'+unit.drops.map(id=>esc(MyGO.Inventory.item(id).name)).join('、')+'。'+(this.game.stage===13?'战利品进入击败者背包；背包已满时送入运输队或暂存。':this.game.stage===9?'击败后取得钥匙与钢枪，再到北端门旁开门，继续本关后半段。':unit.boss?'击败后立即通关，请先搜集宝箱。':'钥匙进入击败者背包；背包已满会自动腾位或送入运输队。')+'</span>';
-        detail += '<span class="hint-line">攻击范围 ' + unit.weapon.range[0] + '–' + unit.weapon.range[1] +
-          ' 格 · 基础命中 ' + Combat.hitOf(unit) + ' · 基础暴击率 ' + Combat.critRateOf(unit) + '% · 必杀回避 ' + Combat.critAvoidOf(unit) + '</span>';
-        if(this.enemyThreatId===unit.id)detail+='<span class="hint-line">橙色格显示该单位移动后可攻击的范围；再次点击该敌人可关闭。</span>';
+        if ([5, 8, 9, 13].includes(this.game.stage) && unit.drops.length) {
+          drops = '<p class="unit-drop"><strong>掉落</strong> ' + unit.drops.map(id => esc(MyGO.Inventory.item(id).name)).join('、') + '</p>';
+          detail += '<p>' + (this.game.stage===13?'战利品进入击败者背包。背包已满时送入运输队或暂存。':this.game.stage===9?'取得钥匙后到北端门旁开门，继续本关后半段。':unit.boss?'击败后立即通关，可先搜集宝箱。':'钥匙进入击败者背包。背包已满时会自动腾位或送入运输队。') + '</p>';
+        }
       } else if (unit.side === 'ally') {
-        detail+='<span class="hint-line">由 AI 控制的友军。每回合在我方行动结束后自主抵抗附近敌人；可接受我方辅助治疗。存活到全灭敌军即可加入，阵亡不会导致任务失败。</span>';
-      } else if (unit.acted) {
-        detail += '<span class="hint-line">本回合已行动，下回合会重新恢复。</span>';
+        detail+='<p>友军在我方行动结束后自主迎敌，可接受我方辅助治疗。存活到全灭敌军即可加入。</p>';
       }
-      this.dom.contextText.innerHTML = detail;
+      this.dom.contextText.innerHTML = drops + (detail ? infoFold(enemy ? '敌方情报' : '单位情报', detail) : '');
       this.setActions([
         {
           label: '返回任务',
-          onClick: () => {
-            this.inspectedId = null;
-            this.setView();
-            this.renderIdleInfo();
-          }
+          onClick: () => this.resetSelection()
         }
       ]);
       this.revealCell(unit.x, unit.y);
+      this.renderTerrainReadout(unit);
     }
 
     /* ============================================================
@@ -2090,10 +2093,8 @@
       this.setView();
       this.renderUnitInfo(enemy);
       this.dom.contextTitle.textContent = enemy.side==='ally'?'友军行动':'敌方行动';
-      this.dom.contextText.innerHTML =
-        '<strong>' + esc(enemy.name) + '</strong> 正在行动……' +
-        '<span class="hint-line">'+(enemy.side==='ally'?'仁菜由 AI 自主抵抗附近敌人；玩家无法替她下达指令。':'敌方倾向于靠近最近的同伴，并攻击生命值较低者。')+'</span>';
-      this.setActions([{ label: enemy.side==='ally'?'友军行动中…':'敌方行动中…', disabled: true }]);
+      this.dom.contextText.textContent = '';
+      this.setActions([]);
       await sleep(360);
 
       if (plan.path && plan.path.length > 1) {
@@ -2115,8 +2116,7 @@
         const target = this.game.getUnit(plan.targetId);
         if (target && !target.dead && Pathfinding.canAttackFrom(enemy, enemy.x, enemy.y, target)) {
           this.renderUnitInfo(enemy);
-          this.dom.contextText.innerHTML =
-            '<strong>' + esc(enemy.name) + '</strong> 向 <strong>' + esc(target.name) + '</strong> 发起攻击！';
+          this.dom.contextText.innerHTML = '攻击目标 <strong>' + esc(target.name) + '</strong>';
           await sleep(220);
           await this.performAttackSequence(enemy, target, enemy.side==='enemy');
           await sleep(260);
@@ -2266,30 +2266,21 @@
 
     showHelp() {
       if (this.busy) return;
+      const topics = [
+        ['操作与快捷键', '1–9 选择左侧对应的同行者。Esc 或右键返回，E 结束回合，G 切换网格，F 切换全屏，Ctrl + 滚轮缩放。选攻击目标时用 ← / → 切换，Enter 出手。交战后也可按 Enter 确认结算。'],
+        ['地图与移动', '蓝格为可停留的移动落点，点自己可原地行动。敌方阻挡通行，友军可穿过。指向格子可看移动消耗与加成，点击空格可展开地形说明。'],
+        ['敌方攻击覆盖', '我方阶段点敌人，以橙格查看其移动后可攻击的范围。再次点同一敌人关闭，点其他敌人切换。'],
+        ['攻击与反击', '选择武器后，红框标出可攻击的敌人。鼠标悬停查看预告，点击目标出手。触屏首次点目标查看预告，再点同一目标或按「确认攻击」出手。守方存活且武器射程覆盖时自动反击，即使守方已行动或首击落空。攻速高出至少 4 的一方可追击。任一方被击倒后，后续攻击取消。'],
+        ['攻击力与伤害', '攻击力＝力量或魔力＋武器威力×克制×有效＋修正。伤害＝攻击力减去目标守备或魔防。地形加成使用防守方脚下的地形，地形守备抵减物理伤害。'],
+        ['武器三角', '剑克斧，斧克枪，枪克剑。克制时武器威力×1.2、命中＋15。被克制时威力×0.8、命中−15。弓与魔法不参与。'],
+        ['攻速与暴击', '攻速＝速度−max(0，武器与装备重量−⌊力量÷5⌋)。基础暴击＝⌊(技巧＋幸运)÷2⌋＋武器暴击。实战暴击率扣除目标幸运，限制在 0–100%。暴击伤害为 ' + C.COMBAT.critMultiplier + ' 倍。'],
+        ['回合与结算', '所有存活同伴完成行动后自动进入下一阶段，有友军时先执行友军行动。也可提前结束我方回合。敌方优先接近最近单位，距离相同时优先攻击当前 HP 最低者。双方 HP 在确认交战结算后更新。']
+      ];
       this.openOverlay(
-        [
-          '<div class="modal-kicker">FIELD MANUAL</div>',
-          '<h2 class="modal-title" id="overlay-title">战场说明</h2>',
-          '<p class="modal-sub">内心世界 · 同行者战术手册</p>',
-          '<div class="help-grid">',
-          '  <div class="help-card"><h3>敌方攻击覆盖</h3><p>我方阶段点击敌人，以<em>橙色格</em>查看其移动后可攻击的范围；再次点击同一敌人关闭，点击其他敌人切换。可与蓝色移动范围对照，攻击模式下仍正常点击目标交战。</p></div>',
-          '  <div class="help-card"><h3>回合结束</h3><p>所有存活的我方同伴完成行动后，<em>自动进入下一阶段</em>；有友军时先执行友军行动。也可点击「结束回合」或按 E 提前结束。</p></div>',
-          '  <div class="help-card"><h3>移动</h3><p>点击我方单位，蓝色格为可移动范围。消耗等于地形移动费；<em>敌方单位阻挡通行</em>，友军可穿过但不能停留。</p></div>',
-          '  <div class="help-card"><h3>攻击</h3><p>近战武器射程 <em>1</em>，弓与魔法射程 <em>2–3</em>。移动后选择攻击，只有红色范围内的敌人才可被点击。</p></div>',
-          '  <div class="help-card"><h3>力量 / 魔力</h3><p>物理武器读取<em>力量</em>，以目标<em>守备</em>减伤；魔法武器读取<em>魔力</em>，以目标<em>魔防</em>减伤。</p></div>',
-          '  <div class="help-card"><h3>伤害公式</h3><p>攻击力 = 力量/魔力 + 武器威力×克制×有效 + 修正；伤害 = 攻击力 − 守备/魔防。目标站在山地时，物理伤害还会受到额外守备减免。</p></div>',
-          '  <div class="help-card"><h3>武器三角</h3><p>剑克斧，斧克枪，枪克剑。克制时武器威力 <em>×1.2</em>、命中 <em>+15</em>；被克制时威力 ×0.8、命中 −15。弓与魔法不参与。</p></div>',
-          '  <div class="help-card"><h3>地形</h3><p>森林 <em>闪避 +20</em>；山地 <em>守备 +3</em>；草地无加成。加成读取<em>防守方</em>脚下地形，魔法伤害不吃地形守备。</p></div>',
-          '  <div class="help-card"><h3>幸运与暴击</h3><p>基础暴击率＝⌊（技巧＋幸运）÷2⌋＋武器暴击；实战暴击率减去目标幸运，限制在 0–100%。暴击伤害 ×' + MyGO.CONFIG.COMBAT.critMultiplier + '，<em>确认整场结算后才扣双方 HP</em>。</p></div>',
-          '  <div class="help-card"><h3>反击与追击</h3><p>首击 → 存活且武器射程覆盖时反击 → 攻速高出至少 4 的一方追击。已行动仍可反击，反击不消耗行动；首击落空也会触发反击。任一方被击倒立即停止。弓与魔法按各自当前射程判断，贴身无法反击时预告会提示。攻速＝速度－max(0，武器与装备重量－⌊力量÷5⌋)，按图鉴中的真实重量计算。</p></div>',
-          '  <div class="help-card"><h3>回声的行动</h3><p>优先接近最近的我方单位；距离相同时，优先攻击 <em>HP 最低</em> 者。无法攻击时会向目标靠近。</p></div>',
-          '</div>',
-          '<div class="help-foot">快捷键：1–9 选择同伴（按左侧编号；虹夏在第七关、昴在第九关后半段加入） · G 网格 · F 全屏 · E 结束回合 · Esc / 右键 返回 · Enter 确认结算</div>',
-          '<div class="modal-actions">',
-          '  <button class="modal-btn primary" type="button" data-overlay-close>回到战场</button>',
-          '</div>'
-        ].join(''),
-        'wide',
+        '<h2 class="modal-title" id="overlay-title">战场说明</h2><div class="battle-help">' +
+          topics.map(([label, content]) => infoFold(label, '<p>' + esc(content) + '</p>', 'battle-help')).join('') +
+          '</div><div class="modal-actions"><button class="modal-btn primary" type="button" data-overlay-close>回到战场</button></div>',
+        '',
         true
       );
     }

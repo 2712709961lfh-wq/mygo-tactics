@@ -28,7 +28,7 @@ async function mapSelection(page) {
 }
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,channel:'msedge'}),base='http://127.0.0.1:'+server.address().port;
 try{for(const name of ['index.html','standalone.html']){
- const page=await browser.newPage({viewport:{width:1360,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({viewport:{width:1360,height:768},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const preview=async label=>{
    if(name==='index.html'&&process.env.MYGO_UI_SCREENSHOTS)await page.screenshot({path:path.join(process.env.MYGO_UI_SCREENSHOTS,'ui-v'+version+'-'+label+'.png')});
  };
@@ -58,12 +58,37 @@ try{for(const name of ['index.html','standalone.html']){
  await page.locator('[data-station="portal"]').click();
  await page.waitForSelector('#chapter-intro');
  await page.keyboard.press('Enter');await page.waitForFunction(()=>MYGO_UI.dom.chapterIntro.hidden);await page.waitForFunction(()=>MYGO_UI.dom.turnBanner.hidden&&MYGO_UI.dom.toast.hidden);
+ assert(await page.locator('#board-frame').isVisible());
+ assert((await page.locator('.board-head').innerText()).includes('击败全部敌军'));
+ const guide=page.locator('#info-body .info-fold');
+ assert.equal(await guide.getAttribute('open'),null);
+ await preview('battle-overview');
+ await guide.locator('summary').click();
+ assert(await guide.locator('.mission-steps').isVisible());
+ await guide.locator('summary').click();
+ await page.locator('#battle-menu summary').click();
+ await page.locator('#help-btn').click();
+ assert.equal(await page.locator('#battle-menu').getAttribute('open'),null);
+ const topics=page.locator('.battle-help .info-fold');
+ assert.equal(await page.locator('.battle-help [open]').count(),0);
+ await topics.first().locator('summary').click();
+ await topics.nth(1).locator('summary').click();
+ assert.equal(await page.locator('.battle-help [open]').count(),1);
+ await page.keyboard.press('Escape');
  await page.locator('[data-party-id="tomori"]').click();
+ const attributes=page.locator('#info-body .info-fold').filter({hasText:'详细属性'});
+ assert(await page.locator('#info-body .hp-line').isVisible());
+ assert(await attributes.locator('.stat-grid').isHidden());
+ assert(await page.locator('#info-body .unit-growth').isHidden());
+ await attributes.locator('summary').click();
+ assert(await attributes.locator('.stat-grid').isVisible());
+ await attributes.locator('summary').click();
  const origin=await page.evaluate(()=>MYGO_UI.origin);
  const landing=(await mapSelection(page)).filter(c=>c.x>origin.x).sort((a,b)=>b.x-a.x)[0];
  assert(landing,'a landing tile on the former menu side is visible');
  await page.mouse.move(landing.px,landing.py);
  assert.deepEqual(await page.evaluate(()=>MYGO_UI.previewPath.at(-1)),{x:landing.x,y:landing.y});
+ assert((await page.locator('#terrain-readout-effects').innerText()).includes('移动'));
  await preview('move');
  await page.mouse.click(landing.px,landing.py);
  await page.waitForFunction(()=>MYGO_UI.mode==='action'&&!MYGO_UI.busy);await bounded(page);
@@ -106,16 +131,40 @@ try{for(const name of ['index.html','standalone.html']){
  assert.equal(await page.evaluate(()=>MYGO_UI.mode),'attack');assert(await page.locator('#overlay-root').isHidden());
  assert(await page.locator('#unit-commands').isHidden());
  assert(await page.locator('#info-side #action-buttons').getByRole('button',{name:'返回行动'}).isVisible());
+ const confirmAttack=page.getByRole('button',{name:'确认攻击',exact:true});
+ assert(await confirmAttack.isDisabled());
+ await page.keyboard.press('ArrowRight');
+ assert(await confirmAttack.isEnabled());
+ assert.equal(await page.locator('.combat-forecast .forecast-row').count(),2);
+ const forecastDetails=page.locator('.combat-forecast summary');
+ assert(await page.getByText('交战细节',{exact:true}).isVisible());
+ await page.waitForFunction(()=>MYGO_UI.dom.toast.hidden);
+ await preview('forecast');
+ await forecastDetails.click();
+ assert.equal(await page.locator('.combat-forecast details[open]').count(),1);
  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>MYGO_UI.mode),'action');
  assert.equal(await page.evaluate(()=>MYGO_UI.game.getUnit('tomori').equippedWeapon),equipped);
 
  await menu.locator('.attack').click();
  await page.locator('[data-attack-choice="levin_sword"]').click();
- await page.evaluate(()=>{
+ const targetPoint=await page.evaluate(()=>{
    const ui=MYGO_UI,e=ui.game.getUnit('shadow_axe');
    ui.showCutin=async()=>{}; // Skip animation while keeping the real attack and settlement handlers.
-   void ui.playerAttack(e);
+   const board=ui.dom.board.getBoundingClientRect(),tile=MyGO.CONFIG.TILE;
+   const point=MyGO.MapProjection.project(ui.renderer.projection,(e.x+.5)*tile,(e.y+.5)*tile);
+   return {x:board.left+point.x/ui.renderer.logicalWidth*board.width,y:board.top+point.y/ui.renderer.logicalHeight*board.height};
  });
+ await page.mouse.move(targetPoint.x,targetPoint.y);
+ assert.equal(await page.evaluate(()=>MYGO_UI.hoveredTargetId),'shadow_axe');
+ await page.mouse.move(1350,740);
+ assert((await page.locator('.forecast-row[data-side="enemy"]').innerText()).includes(await page.evaluate(()=>MYGO_UI.game.getUnit('shadow_axe').name)));
+ await page.keyboard.press('Escape');
+ await menu.locator('.attack').click();
+ await page.locator('[data-attack-choice="levin_sword"]').click();
+ await page.touchscreen.tap(targetPoint.x,targetPoint.y);
+ assert.equal(await page.evaluate(()=>MYGO_UI.hoveredTargetId),'shadow_axe');
+ assert.equal(await page.evaluate(()=>MYGO_UI.busy),false,'first tap only previews the target');
+ await confirmAttack.click();
  const settle=page.locator('#overlay-card [data-confirm]').filter({hasText:'确认结算'});
  await settle.waitFor();
  assert.equal(await page.evaluate(()=>MYGO_UI.game.getUnit('tomori').equippedWeapon),equipped);
@@ -194,7 +243,8 @@ try{for(const name of ['index.html','standalone.html']){
  await page.waitForFunction(()=>!MYGO_UI.busy&&MYGO_UI.mode==='idle');
  assert(await page.evaluate(()=>MYGO_UI.game.getUnit('anon').acted&&!MYGO_UI.game.getUnit('tomori').acted));
  await page.evaluate(()=>MYGO_UI.resetSelection());assert(await page.locator('#unit-commands').isHidden());
- assert(await page.locator('#info-side #action-buttons').isVisible(),'idle actions return to the information panel');
+ assert.equal(await page.locator('#info-side #action-buttons').count(),1,'idle actions return to the information panel');
+ assert(await page.locator('#info-side').isHidden(),'the idle panel has no repeated actions');
 
  // Reproduce the reported map and unit. Use real clicks before and after undo.
  await page.waitForFunction(()=>MYGO_UI.dom.toast.hidden);

@@ -10,6 +10,24 @@ test('Chapter 12 follows garden 11 and all units connect from the school gate',(
  const g=fresh(),r=M.Pathfinding.getReachable(g.map,{...g.getUnit('tomori'),move:9999},[]);assert.equal(g.chapterNumber,12);assert.equal(g.nextChapterStage,null);assert.equal(new M.Game({stage:12}).nextChapterStage,13);assert.equal(g.map.rows,38);assert.equal(g.livingCount('player'),9);unique(g);
  for(const u of g.units)assert(r.has(u.x+','+u.y),u.id+' unreachable');for(const u of g.living('player'))assert(u.y>=31&&u.y<=35);assert(g.map.decor.some(o=>o.kind==='school-gate'));
 });
+test('Support tiles provide reachable healing and evasion positions without covering units or obstacles',()=>{
+ const g=fresh(),tiles=g.mission.supportTiles,r=M.Pathfinding.getReachable(g.map,{...g.getUnit('tomori'),move:9999},[]);
+ assert.equal(tiles.heal.length,4);assert.equal(tiles.avoid.length,6);const seen=new Set();
+ for(const [kind,spots]of Object.entries(tiles))for(const [x,y]of spots){const key=x+','+y;assert(!seen.has(key));seen.add(key);assert(r.has(key));assert(!g.unitAt(x,y));assert.equal(g.getTerrain(x,y).id,kind==='heal'?'heal_tile':'avoid_tile');assert.equal(M.Grid.movementCost(g.map,g.getUnit('tomori'),x,y),1);}
+ assert.equal(g.map.tiles.flat().filter(t=>t==='fort').length,2);
+});
+test('Healing tiles restore 20 percent at player turn start, clamp to max HP, and preserve save state',()=>{
+ const g=fresh(),u=g.getUnit('tomori'),[x,y]=g.mission.supportTiles.heal[0];g.schoolIntroSeen=true;Object.assign(u,{x,y,hp:1});
+ const h=reload(g),a=h.getUnit(u.id);assert.equal(a.hp,1);h.beginNextPlayerPhase();assert.equal(a.hp,1+Math.ceil(a.maxHp*.2));assert(h.lastHealing.some(r=>r.id===a.id));
+ a.hp=a.maxHp-1;h.beginNextPlayerPhase();assert.equal(a.hp,a.maxHp);h.beginNextPlayerPhase();assert.equal(a.hp,a.maxHp);assert(!h.lastHealing.some(r=>r.id===a.id));
+ Object.assign(a,{dead:true,hp:0});h.beginNextPlayerPhase();assert.equal(a.hp,0);
+});
+test('Evasion tiles add 20 to ground evasion, cost one move, do not heal, and follow flying rules',()=>{
+ const g=fresh(),u=g.getUnit('tomori'),[x,y]=g.mission.supportTiles.avoid[0];g.schoolIntroSeen=true;Object.assign(u,{x,y,hp:1});
+ const plain={...u,x:16,y:30};assert.equal(M.Combat.avoidOf(u,g.map)-M.Combat.avoidOf(plain,g.map),20);assert.equal(M.Combat.terrainOf(u,g.map).def,0);assert.equal(M.Grid.movementCost(g.map,u,x,y),1);
+ const flyer={...g.getUnit('school-pegasus-0'),x,y};assert.equal(M.Combat.terrainOf(flyer,g.map).avoid,0);g.beginNextPlayerPhase();assert.equal(u.hp,1);
+ const h=reload(g);assert.equal(h.getTerrain(x,y).id,'avoid_tile');assert.equal(h.getUnit(u.id).x,x);
+});
 test('Initial roster includes 6 cavalry, 4 armor, 2 ordinary Pegasus, 5 phantoms and a rift Boss',()=>{
  const g=fresh(),es=g.living('enemy');assert.equal(es.length,18);assert.equal(es.filter(u=>u.tags.includes('cavalry')).length,6);assert.equal(es.filter(u=>u.tags.includes('armor')).length,4);assert.equal(es.filter(u=>u.tags.includes('flying')).length,3);const phantoms=es.filter(u=>u.name.startsWith('学园幻兵'));assert.equal(phantoms.length,5);assert.deepEqual([...new Set(phantoms.map(u=>u.weapon.type))].sort(),['axe','bow','lance','sword']);assert(phantoms.every(u=>u.tags.includes('monster')&&u.move===5));const b=g.getUnit(g.mission.bossId);assert.equal(b.level,20);assert.equal(b.weaponId,'steel_lance');assert.equal(b.hpFloor,0);assert(M.Combat.effectivenessAgainst(C.WEAPONS.iron_bow,b)>1);
 });

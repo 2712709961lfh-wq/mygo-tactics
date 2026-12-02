@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#111e29" />
   <title>迷途回声 · MYGO!!!!!</title>
-  <link rel="stylesheet" href="styles.css?v=5.29.4" />
-  <link rel="stylesheet" href="entry.css?v=5.29.4" />
-  <link rel="stylesheet" href="soul-ui.css?v=5.29.4" />
-  <link rel="stylesheet" href="diary-ui.css?v=5.29.4" />
-  <link rel="stylesheet" href="equipment.css?v=5.29.4" />
-  <link rel="stylesheet" href="tactical-ui.css?v=5.29.4" />
-  <link rel="stylesheet" href="retreat.css?v=5.29.4" />
+  <link rel="stylesheet" href="styles.css?v=5.30.0" />
+  <link rel="stylesheet" href="entry.css?v=5.30.0" />
+  <link rel="stylesheet" href="soul-ui.css?v=5.30.0" />
+  <link rel="stylesheet" href="diary-ui.css?v=5.30.0" />
+  <link rel="stylesheet" href="equipment.css?v=5.30.0" />
+  <link rel="stylesheet" href="tactical-ui.css?v=5.30.0" />
+  <link rel="stylesheet" href="retreat.css?v=5.30.0" />
 </head>
 <body class="soul-ui">
   <div class="game-shell" id="game-shell">
@@ -100,7 +100,7 @@
             <span class="entry-logo">MYGO!!!!!</span>
             <span class="entry-game-title">迷途回声</span>
           </h1>
-          <p class="entry-version" data-game-version>游戏版本 · v5.29.4</p>
+          <p class="entry-version" data-game-version>游戏版本 · v5.30.0</p>
           <p class="entry-lead">被遗弃的声音，也有归来的路。</p>
           <div class="entry-mission-chip">
             <span class="entry-chip-label">MISSION 01</span>
@@ -359,32 +359,31 @@
       </div>
     </div>
 
-    <nav class="top-actions" aria-label="游戏菜单">
-      <button class="icon-btn" id="save-btn" type="button" title="存档（仅我方自由行动时可存）">存档</button>
-      <button class="icon-btn" id="load-btn" type="button" title="读取本地存档">读档</button>
-      <button class="icon-btn" id="equipment-btn" type="button" title="查看装备图鉴">图鉴</button>
-      <button class="icon-btn" id="help-btn" type="button" title="玩法说明">说明</button>
-      <button class="icon-btn" id="title-btn" type="button" title="返回标题页 / 编队">标题</button>
-      <button class="icon-btn icon-btn-danger" id="restart-btn" type="button" title="重新开始本关">重开</button>
-    </nav>
+    <details class="battle-menu" id="battle-menu">
+      <summary>菜单</summary>
+      <nav class="battle-menu-items" aria-label="游戏菜单">
+        <span class="autosave-note" id="save-note"></span>
+        <button class="icon-btn" id="save-btn" type="button" title="存档（仅我方自由行动时可存）">存档</button>
+        <button class="icon-btn" id="load-btn" type="button">读档</button>
+        <button class="icon-btn" id="equipment-btn" type="button">装备图鉴</button>
+        <button class="icon-btn" id="help-btn" type="button">战场说明</button>
+        <button class="icon-btn" id="title-btn" type="button">返回标题</button>
+        <button class="icon-btn icon-btn-danger" id="restart-btn" type="button">重开本关</button>
+      </nav>
+    </details>
   </header>
 
   <div class="battle-layout">
     <aside class="party-rail" aria-label="同行者快捷选择">
-      <div class="party-heading">同行者<span>VOICES</span></div>
+      <div class="party-heading">同行者</div>
       <div id="party-list" class="party-list"></div>
-      <div class="party-thread" aria-hidden="true">◇<i></i>◇</div>
-      <div class="party-caption">仍在<br/>彼此身边</div>
     </aside>
   <main class="stage">
     <section class="battle-card" aria-label="战场">
       <div class="board-head">
-        <div class="turn-wrap">
-          <span class="turn-number" id="turn-number">01</span>
-          <div>
-            <div class="turn-kicker" id="phase-kicker">PLAYER PHASE</div>
-            <div class="turn-title" id="turn-title">我方行动</div>
-          </div>
+        <div class="objective-line">
+          <span class="objective-label">胜利条件</span>
+          <strong id="objective-text">击破所有迷途回声</strong>
         </div>
 
         <div class="force-counts" aria-label="双方存活人数">
@@ -393,7 +392,6 @@
         </div>
 
         <div class="board-head-right">
-          <span class="autosave-note" id="save-note"></span>
           <div class="board-tools" aria-label="地图缩放">
             <button class="board-tool" id="zoom-out" type="button" aria-label="缩小地图">−</button>
             <span class="zoom-level" id="zoom-level">100%</span>
@@ -408,7 +406,7 @@
           <canvas id="board" width="768" height="512" tabindex="0" aria-label="战棋地图，点击成员移动，数字键1到6选择同行者"></canvas>
         </div>
         <section class="unit-commands" id="unit-commands" hidden aria-label="当前角色行动">
-          <header class="unit-command-head"><strong id="command-unit-name"></strong><span>选择行动</span></header>
+          <header class="unit-command-head"><strong id="command-unit-name"></strong></header>
           <div id="command-actions"></div>
           <div class="command-picker" id="command-picker" hidden></div>
         </section>
@@ -422,23 +420,17 @@
       </div>
 
       <div class="board-foot">
+        <div class="terrain-readout" id="terrain-readout" hidden aria-label="当前地形">
+          <span id="terrain-readout-cell"></span>
+          <strong id="terrain-readout-name"></strong>
+          <span id="terrain-readout-effects"></span>
+        </div>
         <button class="btn btn-end" id="end-turn-btn" type="button">结束回合 <kbd>E</kbd></button>
-        <div class="objective-line">
-          <span class="objective-label">胜利条件</span>
-          <strong id="objective-text">击破所有迷途回声</strong>
-        </div>
-        <div class="legend" aria-label="地形图例">
-          <span><i class="terrain-dot plain"></i>草地</span>
-          <span><i class="terrain-dot forest"></i>森林 +20闪避</span>
-          <span><i class="terrain-dot mountain"></i>山地 +3守备</span>
-          <span><i class="terrain-dot wall"></i>残垣</span>
-        </div>
-        <div class="control-hint"><kbd>左键</kbd> 操作 <span>·</span> <kbd>右键/Esc</kbd> 返回 <span>·</span> <kbd>Ctrl+滚轮</kbd> 缩放</div>
       </div>
     </section>
   </main>
 
-  <aside class="info-panel" id="info-panel" aria-live="polite">
+  <aside class="info-panel" id="info-panel" aria-label="战场情报">
     <div class="portrait-block" id="portrait-block" data-side="none">
       <canvas id="info-portrait" width="32" height="32" aria-hidden="true"></canvas>
       <span class="portrait-badge" id="portrait-badge">战场</span>
@@ -448,7 +440,6 @@
     <div class="info-main" id="info-main">
       <div class="info-heading">
         <div>
-          <div class="info-eyebrow">心境观测 / INSIGHT</div>
           <h2 id="info-name">迷途庭院</h2>
         </div>
         <div class="info-tags" id="info-tags"></div>
@@ -457,17 +448,16 @@
     </div>
 
     <div class="info-side" id="info-side">
-      <div class="context-title" id="context-title">行动指引</div>
-      <div class="context-text" id="context-text">点击我方单位开始行动。</div>
+      <div class="context-title" id="context-title"></div>
+      <div class="context-text" id="context-text"></div>
       <div class="action-buttons" id="action-buttons"></div>
     </div>
   </aside>
 
   </div>
   <footer class="game-status">
-    <div class="status-emblem">◇</div><span id="tactical-hint">选择同行者，迈出下一步。</span>
+    <span id="tactical-hint"></span>
     <span class="status-message" id="toast" role="status" aria-live="polite" hidden></span>
-    <span class="status-keys"><kbd>1–9</kbd> 选择 <kbd>Esc</kbd> 返回 <kbd>E</kbd> 回合</span>
     <button id="grid-btn" type="button" aria-pressed="true">网格 <kbd>G</kbd></button>
     <button id="fullscreen-btn" type="button">全屏 <kbd>F</kbd></button>
   </footer>
@@ -554,78 +544,78 @@
 
   </div><!-- /game-shell -->
 
-  <script src="src/equipment-data.js?v=5.29.4"></script>
-  <script src="src/magic-data.js?v=5.29.4"></script>
-  <script src="src/codex-data.js?v=5.29.4"></script>
-  <script src="src/inventory.js?v=5.29.4"></script>
-  <script src="src/class-data.js?v=5.29.4"></script>
-  <script src="src/class-mastery.js?v=5.29.4"></script>
-  <script src="src/config.js?v=5.29.4"></script>
-  <script src="src/chapter-three.js?v=5.29.4"></script>
-  <script src="src/chapter-four.js?v=5.29.4"></script>
-  <script src="src/chapter-five.js?v=5.29.4"></script>
-  <script src="src/chapter-six.js?v=5.29.4"></script>
-  <script src="src/chapter-seven.js?v=5.29.4"></script>
-  <script src="src/chapter-eight.js?v=5.29.4"></script>
-  <script src="src/chapter-nine.js?v=5.29.4"></script>
-  <script src="src/chapter-ten.js?v=5.29.4"></script>
-  <script src="src/chapter-palace.js?v=5.29.4"></script>
-  <script src="src/chapter-royal-garden.js?v=5.29.4"></script>
-  <script src="src/chapter-school.js?v=5.29.4"></script>
-  <script src="src/map-projection.js?v=5.29.4"></script>
-  <script src="src/rng.js?v=5.29.4"></script>
-  <script src="src/growth-data.js?v=5.29.4"></script>
-  <script src="src/talents.js?v=5.29.4"></script>
-  <script src="src/growth.js?v=5.29.4"></script>
-  <script src="src/grid.js?v=5.29.4"></script>
-  <script src="src/pathfinding.js?v=5.29.4"></script>
-  <script src="src/combat.js?v=5.29.4"></script>
-  <script src="src/game.js?v=5.29.4"></script>
-  <script src="src/training.js?v=5.29.4"></script>
-  <script src="src/ai.js?v=5.29.4"></script>
-  <script src="src/save.js?v=5.29.4"></script>
-  <script src="src/assets.js?v=5.29.4"></script>
-  <script src="src/training-art.js?v=5.29.4"></script>
-  <script src="src/garden-map.js?v=5.29.4"></script>
-  <script src="src/moon-map.js?v=5.29.4"></script>
-  <script src="src/park-map.js?v=5.29.4"></script>
-  <script src="src/characters.js?v=5.29.4"></script>
-  <script src="src/dark-soyo.js?v=5.29.4"></script>
-  <script src="src/watercourt-art.js?v=5.29.4"></script>
-  <script src="src/masked-court-art.js?v=5.29.4"></script>
-  <script src="src/livehouse-art.js?v=5.29.4"></script>
-  <script src="src/eighth-art.js?v=5.29.4"></script>
-  <script src="src/rehearsal-art.js?v=5.29.4"></script>
-  <script src="src/tenth-art.js?v=5.29.4"></script>
-  <script src="src/palace-art.js?v=5.29.4"></script>
-  <script src="src/royal-garden-art.js?v=5.29.4"></script>
-  <script src="src/school-art.js?v=5.29.4"></script>
-  <script src="src/renderer.js?v=5.29.4"></script>
-  <script src="src/combat-vfx.js?v=5.29.4"></script>
-  <script src="src/battle.js?v=5.29.4"></script>
-  <script src="src/viewport.js?v=5.29.4"></script>
-  <script src="src/ui.js?v=5.29.4"></script>
-  <script src="src/park-intro.js?v=5.29.4"></script>
-  <script src="src/masked-court-ui.js?v=5.29.4"></script>
-  <script src="src/livehouse-intro.js?v=5.29.4"></script>
-  <script src="src/eighth-intro.js?v=5.29.4"></script>
-  <script src="src/ninth-intro.js?v=5.29.4"></script>
-  <script src="src/tenth-intro.js?v=5.29.4"></script>
-  <script src="src/palace-intro.js?v=5.29.4"></script>
-  <script src="src/royal-garden-intro.js?v=5.29.4"></script>
-  <script src="src/school-intro.js?v=5.29.4"></script>
-  <script src="src/equipment-ui.js?v=5.29.4"></script>
-  <script src="src/entry.js?v=5.29.4"></script>
-  <script src="src/loadout-ui.js?v=5.29.4"></script>
-  <script src="src/mastery-ui.js?v=5.29.4"></script>
-  <script src="src/shop-ui.js?v=5.29.4"></script>
-  <script src="src/retreat-layout.js?v=5.29.4"></script>
-  <script src="src/retreat-art.js?v=5.29.4"></script>
-  <script src="src/retreat-visitors.js?v=5.29.4"></script>
-  <script src="src/retreat.js?v=5.29.4"></script>
-  <script src="src/training-ui.js?v=5.29.4"></script>
-  <script src="src/tactical-ui.js?v=5.29.4"></script>
-  <script src="src/main.js?v=5.29.4"></script>
+  <script src="src/equipment-data.js?v=5.30.0"></script>
+  <script src="src/magic-data.js?v=5.30.0"></script>
+  <script src="src/codex-data.js?v=5.30.0"></script>
+  <script src="src/inventory.js?v=5.30.0"></script>
+  <script src="src/class-data.js?v=5.30.0"></script>
+  <script src="src/class-mastery.js?v=5.30.0"></script>
+  <script src="src/config.js?v=5.30.0"></script>
+  <script src="src/chapter-three.js?v=5.30.0"></script>
+  <script src="src/chapter-four.js?v=5.30.0"></script>
+  <script src="src/chapter-five.js?v=5.30.0"></script>
+  <script src="src/chapter-six.js?v=5.30.0"></script>
+  <script src="src/chapter-seven.js?v=5.30.0"></script>
+  <script src="src/chapter-eight.js?v=5.30.0"></script>
+  <script src="src/chapter-nine.js?v=5.30.0"></script>
+  <script src="src/chapter-ten.js?v=5.30.0"></script>
+  <script src="src/chapter-palace.js?v=5.30.0"></script>
+  <script src="src/chapter-royal-garden.js?v=5.30.0"></script>
+  <script src="src/chapter-school.js?v=5.30.0"></script>
+  <script src="src/map-projection.js?v=5.30.0"></script>
+  <script src="src/rng.js?v=5.30.0"></script>
+  <script src="src/growth-data.js?v=5.30.0"></script>
+  <script src="src/talents.js?v=5.30.0"></script>
+  <script src="src/growth.js?v=5.30.0"></script>
+  <script src="src/grid.js?v=5.30.0"></script>
+  <script src="src/pathfinding.js?v=5.30.0"></script>
+  <script src="src/combat.js?v=5.30.0"></script>
+  <script src="src/game.js?v=5.30.0"></script>
+  <script src="src/training.js?v=5.30.0"></script>
+  <script src="src/ai.js?v=5.30.0"></script>
+  <script src="src/save.js?v=5.30.0"></script>
+  <script src="src/assets.js?v=5.30.0"></script>
+  <script src="src/training-art.js?v=5.30.0"></script>
+  <script src="src/garden-map.js?v=5.30.0"></script>
+  <script src="src/moon-map.js?v=5.30.0"></script>
+  <script src="src/park-map.js?v=5.30.0"></script>
+  <script src="src/characters.js?v=5.30.0"></script>
+  <script src="src/dark-soyo.js?v=5.30.0"></script>
+  <script src="src/watercourt-art.js?v=5.30.0"></script>
+  <script src="src/masked-court-art.js?v=5.30.0"></script>
+  <script src="src/livehouse-art.js?v=5.30.0"></script>
+  <script src="src/eighth-art.js?v=5.30.0"></script>
+  <script src="src/rehearsal-art.js?v=5.30.0"></script>
+  <script src="src/tenth-art.js?v=5.30.0"></script>
+  <script src="src/palace-art.js?v=5.30.0"></script>
+  <script src="src/royal-garden-art.js?v=5.30.0"></script>
+  <script src="src/school-art.js?v=5.30.0"></script>
+  <script src="src/renderer.js?v=5.30.0"></script>
+  <script src="src/combat-vfx.js?v=5.30.0"></script>
+  <script src="src/battle.js?v=5.30.0"></script>
+  <script src="src/viewport.js?v=5.30.0"></script>
+  <script src="src/ui.js?v=5.30.0"></script>
+  <script src="src/park-intro.js?v=5.30.0"></script>
+  <script src="src/masked-court-ui.js?v=5.30.0"></script>
+  <script src="src/livehouse-intro.js?v=5.30.0"></script>
+  <script src="src/eighth-intro.js?v=5.30.0"></script>
+  <script src="src/ninth-intro.js?v=5.30.0"></script>
+  <script src="src/tenth-intro.js?v=5.30.0"></script>
+  <script src="src/palace-intro.js?v=5.30.0"></script>
+  <script src="src/royal-garden-intro.js?v=5.30.0"></script>
+  <script src="src/school-intro.js?v=5.30.0"></script>
+  <script src="src/equipment-ui.js?v=5.30.0"></script>
+  <script src="src/entry.js?v=5.30.0"></script>
+  <script src="src/loadout-ui.js?v=5.30.0"></script>
+  <script src="src/mastery-ui.js?v=5.30.0"></script>
+  <script src="src/shop-ui.js?v=5.30.0"></script>
+  <script src="src/retreat-layout.js?v=5.30.0"></script>
+  <script src="src/retreat-art.js?v=5.30.0"></script>
+  <script src="src/retreat-visitors.js?v=5.30.0"></script>
+  <script src="src/retreat.js?v=5.30.0"></script>
+  <script src="src/training-ui.js?v=5.30.0"></script>
+  <script src="src/tactical-ui.js?v=5.30.0"></script>
+  <script src="src/main.js?v=5.30.0"></script>
   <dialog id="terrain-credits" aria-labelledby="terrain-credits-title" style="width:min(680px,90vw);max-height:80vh;overflow:auto;background:#202b2c;color:#e1dfce;border:1px solid #8b987e;border-radius:8px;padding:24px;font:14px/1.8 system-ui">
     <form method="dialog" style="float:right"><button aria-label="关闭地图素材署名">关闭 ×</button></form>
     <h2 id="terrain-credits-title">地图素材与署名</h2>

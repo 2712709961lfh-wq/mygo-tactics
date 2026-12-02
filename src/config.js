@@ -37,6 +37,10 @@
       desc: '我方停在此处可消耗一次行动，永久开启中央四格浅滩。' },
     fort: { id: 'fort', name: '休憩据点', moveCost: 1, avoid: 10, def: 2, blocked: false,
       desc: '守备 +2，闪避 +10；我方阶段开始回复最大 HP 的 20%（向上取整）。' },
+    heal_tile: { id:'heal_tile',name:'回复地砖',moveCost:1,avoid:0,def:0,blocked:false,healRate:.2,
+      desc:'我方阶段开始回复最大 HP 的20%（向上取整），不超过最大生命；移动消耗1。' },
+    avoid_tile: { id:'avoid_tile',name:'闪避地砖',moveCost:1,avoid:20,def:0,blocked:false,
+      desc:'地面单位闪避＋20，移动消耗1；飞行单位不享受地形闪避加成。' },
     plain: {
       id: 'plain',
       name: '草地',
@@ -730,12 +734,9 @@
   /** 操作/提示文案。 */
   const TEXT = {
     hints: {
-      idle: '点击我方单位开始行动 · 点击敌方单位查看情报',
-      move: '点击蓝色格子移动 · 右键 / Esc 取消选择',
-      action: '选择行动：攻击、待机，或取消刚才的移动',
-      attack: '点击红色范围内的敌方单位 · 右键 / Esc 返回',
-      enemy: '敌方正在行动……',
-      busy: '结算中……'
+      idle: '选择同行者开始行动',
+      move: '选择蓝色落点',
+      attack: '查看红框目标的交战预告'
     }
   };
 

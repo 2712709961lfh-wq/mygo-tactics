@@ -17,7 +17,7 @@
   }
   M.MasteryUI=Object.freeze({bar,rewards,skills});
   const UP=M.UI.prototype,baseInfo=UP.renderUnitInfo,baseAction=UP.renderActionSide;
-  UP.renderUnitInfo=function(u){baseInfo.call(this,u);if(u&&u.side!=='enemy')this.dom.infoBody.insertAdjacentHTML('beforeend',bar(u));};
+  UP.renderUnitInfo=function(u){baseInfo.call(this,u);if(u&&u.side!=='enemy')this.dom.infoBody.querySelector('.unit-growth')?.insertAdjacentHTML('beforeend',bar(u));};
   UP.renderActionSide=function(u){baseAction.call(this,u);
     const available=A.availableArts(u);if(!available.length&&!A.has(u,'steal'))return;
     const b=document.createElement('button');b.type='button';b.className='action-btn loadout-action';b.textContent='职业战技'+(A.selectedArt(u)?' · '+A.selectedArt(u).name:'');b.onclick=()=>this.showMasteryActions(u);this.dom.actionButtons.appendChild(b);

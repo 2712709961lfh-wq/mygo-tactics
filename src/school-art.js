@@ -71,7 +71,7 @@
  }
  function drawGround(c,map){c.save();const W=map.cols*T,H=map.rows*T;rect(c,0,0,W,H,'#364b43');
   for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++){const px=x*T,py=y*T,type=map.tiles[y][x];
-   if(['road','plaza','fort'].includes(type)){rect(c,px,py,T,T,type==='road'?'#d3ccba':'#bec6bc');line(c,px,py,px+T,py,'#a4afa7');line(c,px,py,px,py+T,'#a4afa7');line(c,px+1,py+1,px+30,py+1,'rgba(246,243,225,.55)');
+   if(['road','plaza','fort','heal_tile','avoid_tile'].includes(type)){rect(c,px,py,T,T,type==='road'?'#d3ccba':'#bec6bc');line(c,px,py,px+T,py,'#a4afa7');line(c,px,py,px,py+T,'#a4afa7');line(c,px+1,py+1,px+30,py+1,'rgba(246,243,225,.55)');
     if(type==='road'&&(x===14||x===19))rect(c,px+(x===14?2:28),py,2,T,'#9c916f');
    }else{rect(c,px,py,T,T,(x+y)%2?'#72916c':'#76956d');for(let i=0;i<7;i++)rect(c,px+(x*7+i*11)%30,py+(y*5+i*9)%30,2,1,i%2?'#88a477':'#648765');}
   }
@@ -80,7 +80,15 @@
   oval(c,cx,cy,21,14,'#afb49b');
   for(const x of [14,20]){line(c,x*T-2,9*T,x*T-2,36*T,'rgba(56,74,62,.21)',4);line(c,x*T-4,9*T,x*T-4,36*T,'#eee6cb',2);}
   for(const x of [1,32]){rect(c,x*T,2*T,T,34*T,'#b7b8a4');rect(c,x*T+3,2*T,4,34*T,'#e0dec4');rect(c,(x+1)*T-4,2*T,4,34*T,'#7c8d7c');for(let y=3;y<36;y+=2){c.save();c.translate((x+.5)*T,y*T);c.rotate(Math.PI/2);sprite(c,'fence',-32,-7,64,14);c.restore();}}
-  rect(c,0,36*T,W,2*T,'#a5ada8');for(const x of [0,20*T])rect(c,x,36*T,14*T,3,'#e6e2ca');label(c,'T S U K I N O M O R I   G I R L S ’   A C A D E M Y',W/2,37*T+20,10,'#405957');c.restore();
+  rect(c,0,36*T,W,2*T,'#a5ada8');for(const x of [0,20*T])rect(c,x,36*T,14*T,3,'#e6e2ca');label(c,'T S U K I N O M O R I   G I R L S ’   A C A D E M Y',W/2,37*T+20,10,'#405957');
+  for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++)if(['heal_tile','avoid_tile'].includes(map.tiles[y][x]))supportTile(c,x*T,y*T,map.tiles[y][x]==='heal_tile');c.restore();
+ }
+ function supportTile(c,x,y,heal){
+  c.save();const color=heal?'#377a60':'#426d97';rect(c,x+2,y+3,28,28,'#859987');rect(c,x+2,y+1,28,28,'#eee4c9');rect(c,x+4,y+3,24,24,color);
+  c.strokeStyle='#c8c499';c.lineWidth=.8;c.strokeRect(x+5.5,y+4.5,21,21);
+  for(const [dx,dy]of [[5,5],[26,5],[5,25],[26,25]])rect(c,x+dx,y+dy,1,1,'#faf0d6');
+  if(heal){rect(c,x+14,y+6,4,13,'#edf2d3');rect(c,x+10,y+10,12,4,'#edf2d3');label(c,'HP+20%',x+16,y+24,5.5,'#f5efd6');}
+  else{poly(c,[[x+9,y+17],[x+11,y+8],[x+23,y+5],[x+20,y+14]],'#dce9d5');line(c,x+9,y+19,x+21,y+8,color,1.3);label(c,'回避+20',x+16,y+24,5.5,'#f5efd6');}c.restore();
  }
  function makeObjects(map,v){return map.decor.map(o=>({...o,p:P.project(v,(o.x+(o.w||1)/2)*T,(o.y+(o.h||1))*T-4),depth:(o.y+(o.h||1))*T+v.oy}));}
  function pillar(c,x,y){
@@ -154,5 +162,5 @@
  const map=C.drawMap;C.drawMap=(c,u,x,y,h,now,opts)=>map(c,rift(u.id)?{...u,id:'rift_pegasus'}:u,x,y,h,now,opts);
  const battle=C.drawBattlePose;C.drawBattlePose=(c,u,x,y,h,state,frame,facing,action)=>battle(c,rift(u.id)?{...u,id:'rift_pegasus'}:u,x,y,h,state,frame,facing,action);
  const portrait=C.drawPortrait;C.drawPortrait=(c,id,x,y,w,h,opts)=>portrait(c,rift(id)?'rift_pegasus':id,x,y,w,h,opts);
- M.SchoolArt={load,images,sprites,gate};M.SchoolMap={drawGround,makeObjects,drawObject,drawLights,drawEffects,drawBattleBackground,obscures};
+ M.SchoolArt={load,images,sprites,gate,drawSupportTile:supportTile};M.SchoolMap={drawGround,makeObjects,drawObject,drawLights,drawEffects,drawBattleBackground,obscures};
 })(window);

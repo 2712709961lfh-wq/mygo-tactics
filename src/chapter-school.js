@@ -11,6 +11,8 @@
  for(const [x,y] of [[9,20],[24,20]]){terrain[y][x]='fort';prop('school-bench',x,y,1,1,false);}
  for(const [x,y] of [[12,14],[21,14],[12,27],[21,27]])prop('school-lamp',x,y,1,1,false);
  prop('school-gate',14,36,6,1,false);prop('school-sign',20,35,1,1,false);
+ const supportTiles={heal:[[13,30],[20,30],[15,23],[18,16]],avoid:[[14,29],[19,29],[13,23],[20,23],[15,12],[18,12]]};
+ for(const [kind,spots]of Object.entries(supportTiles))for(const [x,y]of spots)terrain[y][x]=kind==='heal'?'heal_tile':'avoid_tile';
  const group=y=>y>=25?'school-gate':y>=17?'school-court':'school-hall';
  const from=(source,id,x,y,extra={})=>({...source,id,x,y,guardGroup:group(y),guardRadius:5,facing:'down',boss:false,key:false,hpFloor:0,dormant:false,drops:[],carriedItems:[],...extra});
  const horse=base.enemies.find(u=>u.id==='garden-cavalier-0'),armor=base.enemies.find(u=>u.id==='garden-armor-0'),fly=base.enemies.find(u=>u.id==='garden-pegasus-0');
@@ -36,8 +38,8 @@
  };
  C.STAGE_SCHOOL={id:'mission-12-tsukinomori',mapRevision:1,cols,rows,chapter:'MISSION 12',chapterJp:'第十二话',chapterEn:'CHAPTER 12',title:'月之森校门的追击',mapName:'月之森女子学园 · 校门与前庭',
   subtitle:'王宫后的道路尽头，出现了爽世熟悉的校门。浅色校舍前骑兵列阵，而追兵正从身后的入口逼近。',objective:'击败裂空天马骑士',
-  gateHint:'从南侧学校大门沿中央步道向北推进，利用庭园与两侧校舍分流骑兵。重装适合用魔法突破，天马怕弓。第3、6、9、12回合校门各出现2名天马与1名骑兵，最多4波；援兵天马携带调合药及轮换装备，击败后获得。尽快击败主楼前裂空天马即可通关，无需全歼追兵。',
-  terrain,decor,enemies,enemyCount:enemies.length,bossId:boss.id,reinforcementTemplates,reinforcementLimit:4,phantomReplacements,
+  gateHint:'从南侧学校大门沿中央步道向北推进，利用庭园与两侧校舍分流骑兵。重装适合用魔法突破，天马怕弓。绿色十字回复地砖每回合回复20%生命，蓝色羽纹闪避地砖使地面单位闪避＋20，两者移动消耗均为1。第3、6、9、12回合校门各出现2名天马与1名骑兵，最多4波；援兵天马携带调合药及轮换装备，击败后获得。尽快击败主楼前裂空天马即可通关，无需全歼追兵。',
+  terrain,decor,supportTiles,enemies,enemyCount:enemies.length,bossId:boss.id,reinforcementTemplates,reinforcementLimit:4,phantomReplacements,
   spawns:{tomori:{x:15,y:32},anon:{x:16,y:34},rana:{x:18,y:32},soyo:{x:15,y:34},taki:{x:18,y:34},xueyue:{x:14,y:33},nina:{x:16,y:31},nijika:{x:17,y:33},subaru:{x:19,y:33}}};
  C.STAGE_SCHOOL.templateForId=id=>{
   const authored=enemies.find(u=>u.id===id);if(authored)return authored;

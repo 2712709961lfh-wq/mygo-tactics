@@ -1156,8 +1156,9 @@
       this.lastHealing=[];
       for(const u of this.living('player')){const amount=MyGO.Mastery?.startTurn(u)||0;if(amount)this.lastHealing.push({id:u.id,amount});}
       for(const unit of this.living('player')) {
-        if(this.getTerrain(unit.x,unit.y).id!=='fort') continue;
-        const amount=Math.min(unit.maxHp-unit.hp, Math.ceil(unit.maxHp*.2));
+        const terrain=this.getTerrain(unit.x,unit.y),rate=terrain.healRate||(terrain.id==='fort'?.2:0);
+        if(!rate) continue;
+        const amount=Math.min(unit.maxHp-unit.hp, Math.ceil(unit.maxHp*rate));
         if(amount>0) { unit.hp+=amount; this.lastHealing.push({id:unit.id,amount}); }
       }
       if(this.stage===13)this.spawnSchoolReinforcements();

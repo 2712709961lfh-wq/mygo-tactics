@@ -3,7 +3,7 @@
 .unit-commands::before {content:"";position:absolute;top:var(--anchor-y,30px);left:-7px;width:12px;height:12px;background:#eee2c9;border:1px solid #8e7a59;transform:translateY(-50%) rotate(45deg);z-index:-1}
 .unit-commands[data-side=left]::before {left:auto;right:-7px}
 .unit-command-head {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;color:#eee5d5;background:#43374d;border:1px solid #aa9675;border-bottom:0}
-.unit-command-head strong {font-size:12px;letter-spacing:1px}.unit-command-head span {font-size:10px;color:#d0c1ba}
+.unit-command-head strong {font-size:12px;letter-spacing:1px}
 .game-shell .unit-commands .action-buttons {display:flex;flex-direction:column;gap:5px;padding:7px;margin:0;background:var(--diary-paper) center/cover;border:1px solid #9a8563;max-height:410px;overflow:auto}
 .game-shell .unit-commands .action-btn {flex:none;min-height:36px;height:auto;width:100%;margin:0;padding:8px 11px;text-align:left;display:block;position:relative;border:1px solid #9e89656e;border-left:3px solid #9a8563;border-radius:0;background:#fff9e57a;color:#453b37;font:16px/1.25 "Microsoft YaHei",sans-serif;letter-spacing:2px;box-shadow:inset 0 0 0 2px #fff9e54d}
 .game-shell .unit-commands .action-btn::before,.game-shell .unit-commands .action-btn::after {display:none}
@@ -34,10 +34,105 @@
 .game-status .status-message {flex:1;min-width:0;line-height:1.35;color:#e7e5d7}
 .game-status .status-message[data-type=error] {color:#ffc5cc}
 .game-status .status-message[data-type=success] {color:#c2ffd9}
-.game-status .status-keys {flex:none}
-.game-shell .info-body .class-current {margin:6px 0;padding:0;border:0;background:transparent}
-.game-shell .info-body .class-current p {display:none}
-.game-shell .info-body .class-current strong {font-size:12px;display:inline}.game-shell .info-body .class-current>span {display:none}
+/* Battlefield HUD and expandable information. */
+.game-shell .topbar:has(.battle-menu[open]) {z-index:30}
+.battle-menu {position:relative;flex:none}
+.battle-menu > summary {
+  display:flex;align-items:center;gap:12px;min-height:37px;padding:0 14px;list-style:none;cursor:pointer;
+  border:1px solid #bca57877;color:#f2e4c7;background:#1a2630;font-size:13px;letter-spacing:1px;
+}
+.battle-menu > summary::-webkit-details-marker,.info-fold > summary::-webkit-details-marker {display:none}
+.battle-menu > summary::after,.info-fold > summary::after {
+  content:"";width:6px;height:6px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;
+  transform:rotate(45deg);margin-top:-3px;flex:none;
+}
+.battle-menu[open] > summary::after,.info-fold[open] > summary::after {transform:rotate(225deg);margin-top:3px}
+.battle-menu > summary:focus-visible,.info-fold > summary:focus-visible {outline:2px solid #9379a5;outline-offset:-2px}
+.battle-menu-items {
+  position:absolute;right:0;top:calc(100% + 7px);width:178px;padding:7px;border:1px solid #aa9675;
+  background:linear-gradient(#1a242ee8,#1a242ef7),var(--diary-leather);box-shadow:0 9px 22px #0008;
+}
+.game-shell .battle-menu-items .icon-btn {display:block;width:100%;min-height:34px;padding:6px 10px;text-align:left;font-size:12px}
+.game-shell .battle-menu-items .autosave-note {padding:6px 10px 9px;border-bottom:1px solid #bca57855;color:#c6b78e}
+.game-shell .board-head .objective-line {flex:1;align-items:center}
+.game-shell .objective-line strong {color:#eadfc7;line-height:1.35;font-size:13px;font-weight:500}
+.game-shell .board-head .force-counts {flex:none}
+.game-shell .board-head-right {margin-left:2px}
+.game-shell .party-list:has(.party-unit:nth-child(7)) {gap:5px}
+.game-shell .party-list:has(.party-unit:nth-child(7)) .party-unit {
+  height:62px;border-width:6px;grid-template-rows:30px 12px 3px;gap:1px;padding:1px 4px;
+}
+.game-shell .party-list:has(.party-unit:nth-child(7)) .party-unit canvas {width:30px;height:30px}
+.game-shell .party-list:has(.party-unit:nth-child(7)) .party-unit strong {line-height:12px}
+.terrain-readout {
+  grid-column:1;grid-row:1;display:flex;align-items:center;gap:12px;min-width:0;min-height:36px;
+  width:max-content;max-width:100%;padding:5px 11px;border:1px solid #bba98746;background:#18262ee8;
+  color:#d8cdb6;font-size:12px;
+}
+.terrain-readout[hidden] {display:none}
+.terrain-readout strong {color:#f0e3c5;font-size:13px;font-weight:600}
+.terrain-readout > span:first-child {min-width:25px;color:#bdab83;font-variant-numeric:tabular-nums}
+.terrain-readout > span:last-child:not(:empty) {padding-left:11px;border-left:1px solid #bba98746}
+.info-fold {border-block:1px solid #9f89635e;background:#fff8e133;margin-top:8px;color:#514434}
+.info-fold > summary {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:32px;padding:4px 9px;
+  list-style:none;cursor:pointer;color:#514332;font-size:12px;font-weight:600;
+}
+.info-fold > summary:hover,.info-fold[open] > summary {background:#bca47e33}
+.info-fold > p,.mission-steps {margin:7px 9px 9px;font-size:12px;line-height:1.65}
+.mission-steps {padding:0 0 0 18px}
+.mission-steps li + li {margin-top:9px}
+.mission-steps p {margin:2px 0 0}
+.info-fold .bell-directory {margin:7px 9px 9px}
+.game-shell .info-panel {height:auto;align-self:start}
+.game-shell .info-panel:has(.mission-steps) {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.game-shell .info-panel:has(.mission-steps) .portrait-block {display:none}
+.game-shell .info-panel:has(.mission-steps) .info-heading {grid-column:1}
+.game-shell .portrait-level:not(:empty) {z-index:1;padding:0 2px;background:#ede0bd}
+.game-shell .info-body .hp-line {margin:0 0 12px}
+.game-shell .info-body .weapon-line {font-size:11px;color:#524636}
+.game-shell .info-body .unit-subline {margin-bottom:10px}
+.unit-progression {display:flex;flex-wrap:wrap;gap:5px 13px;padding:8px 8px 0;font-size:11px}
+.unit-growth {padding:0 8px 8px}
+.unit-growth .class-current {margin:8px 0;padding:0 0 5px;border:0;border-bottom:1px solid #a18c6855;background:transparent}
+.unit-growth .class-current p {margin:3px 0;font-size:11px}
+.unit-growth .class-current strong {display:block;font-size:12px}
+.unit-growth .class-current > span {font-size:9px;color:#6b5a41}
+.game-shell .info-fold .stat-grid {margin:8px 0 0}
+.game-shell .info-fold .derived-line {padding:0 8px 8px;color:#61543f}
+.game-shell .info-side:has(.context-title:empty):has(.context-text:empty):not(:has(.action-btn)) {display:none}
+.game-shell .context-title:empty,.game-shell .context-text:empty,.game-shell .action-buttons:empty {display:none}
+.game-shell .context-title:empty + .context-text {margin-top:0}
+.game-shell .context-text .unit-drop {margin:0 0 7px;color:#574630}
+.game-shell .info-side .action-btn::after {
+  content:"";width:5px;height:5px;border-right:1px solid currentColor;border-top:1px solid currentColor;
+  transform:rotate(45deg);margin-right:3px;
+}
+.game-shell .info-panel:has(.confirm-attack) {grid-template-rows:79px auto minmax(0,1fr)}
+.game-shell .info-panel:has(.confirm-attack) .info-body {max-height:150px}
+.game-shell .info-panel:has(.combat-forecast) .info-body :is(.hp-line,.unit-subline) {display:none}
+.game-shell .info-side:has(.confirm-attack) {display:flex;max-height:none}
+.game-shell .info-side:has(.confirm-attack) .context-text {min-height:0;overflow:auto;scrollbar-width:thin}
+.game-shell .info-side:has(.confirm-attack) .action-buttons {grid-template-columns:1fr 1fr}
+.confirm-attack {grid-column:1/-1}
+.combat-forecast {display:grid;gap:5px}
+.forecast-row {border:1px solid #9b866358;background:#fff4d873}
+.forecast-row header {display:flex;align-items:baseline;gap:6px;padding:5px 6px;background:#506a5120;font-size:10px;color:#3e583f}
+.forecast-row[data-side=enemy] header {background:#9a556227;color:#73444e}
+.forecast-row header strong {min-width:0;flex:1;font-size:12px;color:inherit}
+.forecast-row header span {flex:none}
+.forecast-weapon {padding:1px 6px 0;color:#605039;font-size:11px}
+.forecast-values {
+  display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));margin:0;padding:3px 4px 5px;
+  font-size:10px;text-align:center;color:#594a39;
+}
+.forecast-values div + div {border-left:1px solid #a28e6b46}
+.forecast-values dd {margin:0;font:600 19px/1.25 var(--mono);overflow-wrap:anywhere}
+.forecast-values div:first-child dd {color:#77414e}
+.no-counter {margin:0;padding:5px 7px;font-size:11px;color:#654854}
+.combat-forecast .info-fold {margin-top:1px}
+.battle-help {display:grid;gap:5px;margin-top:14px}
+.battle-help .info-fold {margin:0}
 
 /* Status sheet: roster + three balanced columns, with independent overflow. */
 .game-shell .formation-body {grid-template-columns:190px minmax(0,1fr)}
