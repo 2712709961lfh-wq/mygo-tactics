@@ -128,7 +128,8 @@
 
   function counterReason(attacker, defender) {
     if (!defender || defender.dead || defender.hp <= 0) return '单位已被击倒';
-    if (!defender.weapon || !MyGO.Inventory.usable(defender)) return defender.status?.silence?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
+    if (!defender.weapon || !MyGO.Inventory.usable(defender)) return MyGO.Inventory.sealed(defender)?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
+    if (attacker.classId==='saint_fighter'&&attacker.status?.classNoCounter)return '舍身制敌：本场无法反击';
     if (defender.cannotCounter || attacker.preventsCounter || attacker.weapon.preventsCounter) return '反击被封锁';
     const distance = Grid.manhattan(attacker, defender);
     const range = defender.weapon.range;
@@ -157,6 +158,7 @@
     order.push(...follow);
     if(defenderFollow)order.push({attackerId:defender.id,defenderId:attacker.id,kind:'followup'});
     const remaining=u=>u.weapon.kind==='unarmed'?99:u.weapon.kind==='spell'?(u.spellUses?.[u.weapon.id]||0):u.inventory?u.inventory.filter(i=>i.id===u.weapon.id).reduce((n,i)=>n+i.uses,0):99;
+    if(attacker.classId==='black_skywing'&&defender.weapon.kind==='spell')for(const step of order)if(step.attackerId===defender.id)step.classSealConditional=true;
     const counts={};
     const executable=order.filter(step=>{
       const u=step.attackerId===attacker.id?attacker:defender;counts[u.id]=(counts[u.id]||0)+1;
@@ -196,6 +198,7 @@
       const usingArt=art&&a.id===attacker.id;
       if(usingArt){strike.combatArtId=art.id;strike.resourceCost=artPaid?0:art.cost;if(artPaid)strike.resourceId=null;}
       MyGO.Mastery?.strikeEffects(a,b,strike,rng,usingArt?art:null);
+      MyGO.Classes.strikeEffects(a,b,strike);
       strike.resourcePreserved=!!(a.inventory&&MyGO.Talents?.preserveUse(a,a.weapon.kind,rng));
       if(a.inventory&&strike.resourceId)MyGO.Inventory.consume(a,a.weapon.id,strike.resourcePreserved,strike.resourceCost||1);
       if(usingArt)artPaid=true;
@@ -252,7 +255,8 @@
 
     // ③ 防守：物理吃守备和山地，魔法只吃魔防。
     const terrainDef = magic ? 0 : terrain.def;
-    const defense = magic&&aw.ignoreRes?0:defenseOf(defender,map,magic,context);
+    const swordSoul=attacker.classId==='spellblade_soul'&&aw.type==='sword';
+    const defense = swordSoul?Math.min(defenseOf(defender,map,false,context),defenseOf(defender,map,true,context)):magic&&aw.ignoreRes?0:defenseOf(defender,map,magic,context);
     const damageFactor=MyGO.Talents?.counterFactor(attacker,defender,context)||1;
     const baseDamage = Math.max(C.COMBAT.minDamage, attack - defense);
     const talentDamageBonus=MyGO.Talents?.damageBonus(attacker)||0;
@@ -293,7 +297,7 @@
       terrainAvoid: terrain.avoid,
       terrainDef,
       defense,
-      defenseName: magic ? '魔防' : '守备',
+      defenseName: swordSoul?'守备／魔防较低值':magic ? '魔防' : '守备',
       targetAvoid,
       damage,
       damageFactor,

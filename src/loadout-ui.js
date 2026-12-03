@@ -17,14 +17,14 @@
   }
   function classSummary(u){
     const job=M.Classes.get(u.classId);if(!job)return '';
-    return (M.MasteryUI?.bar(u)||'')+'<aside class="class-current"><span>当前职业 · '+esc(job.tierName)+'</span><strong>'+esc(job.name)+' <small>'+esc(job.en)+'</small></strong><p>擅长 '+esc(job.specialties)+' · '+esc(job.movement)+' · 移动 '+u.move+' 格</p><p class="class-path">培养方向：'+esc(M.Classes.paths[u.id]||'按擅长技能选择后续职业')+'</p></aside>';
+    return (M.MasteryUI?.bar(u)||'')+'<aside class="class-current"><span>当前职业 · '+esc(job.tierName)+'</span><strong>'+esc(job.name)+' <small>'+esc(job.en)+'</small></strong><p>擅长 '+esc(job.specialties)+' · '+esc(job.movement)+' · 移动 '+u.move+' 格</p><p class="class-path">培养方向：'+esc(M.Classes.paths[u.id]||'按擅长技能选择后续职业')+'</p>'+(job.skill?'<p><b>职业固有 · '+esc(job.skill.name)+'</b><br>'+esc(job.skill.description)+'</p>':'')+'</aside>';
   }
   function classCatalogue(u,tier,game,lock){
-    return classSummary(u)+'<div class="loadout-section-title"><strong>风花雪月 · '+M.Classes.items.length+' 种职业</strong><select aria-label="职业阶段筛选" data-class-tier><option value="all"'+(tier==='all'?' selected':'')+'>全部阶段</option>'+M.Classes.tiers.map(t=>'<option value="'+t.id+'"'+(tier===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
-      '<p class="loadout-footnote">初级 Lv.5 → 中级 Lv.10 → 高级 Lv.20 → 最上级 Lv.30。普通职业达到等级并使用对应转职证即可取得资格，无需技能等级考试。拳斗士不限性别，其他职业保留原有性别、专用证件及前置职业限制。首次转职消耗证件；已取得资格可免费切换。战斗中转职结束本次行动；撤退同伴也可转职，仍保持撤退与原有 HP。</p>'+
+    return classSummary(u)+'<div class="loadout-section-title"><strong>职业目录 · '+M.Classes.items.length+' 种职业</strong><select aria-label="职业阶段筛选" data-class-tier><option value="all"'+(tier==='all'?' selected':'')+'>全部阶段</option>'+M.Classes.tiers.map(t=>'<option value="'+t.id+'"'+(tier===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
+      '<p class="loadout-footnote">初级 Lv.5 → 中级 Lv.10 → 高级 Lv.20 → 最高级 Lv.30。最高级采用原创职业；暴君、鬼舞者、封魔剑魂暂不开放首次转职。普通职业达到等级并使用对应转职证即可取得资格，无需技能等级考试。拳斗士不限性别，其他职业保留原有性别、专用证件及前置职业限制。首次转职消耗证件；已取得资格可免费切换。战斗中转职结束本次行动；撤退同伴也可转职，仍保持撤退与原有 HP。</p>'+
       M.Classes.tiers.filter(t=>tier==='all'||t.id===tier).map(t=>'<section class="class-tier"><h4>'+esc(t.name)+' <small>'+M.Classes.query(t.id).length+' 种 · Lv.'+t.level+' 起</small></h4><div class="class-grid">'+M.Classes.query(t.id).map(job=>{
         const reason=lock||game.reclassReason(u,job.id),certified=(u.certifiedClasses||[]).includes(job.id);
-        return '<article class="class-card'+(job.id===u.classId?' is-current':'')+'"><div><strong>'+esc(job.name)+'</strong>'+(job.id===u.classId?'<span class="class-badge">当前职业</span>':'')+'</div><small>'+esc(job.en)+'</small><p>擅长 '+esc(job.specialties)+'</p><p>'+esc(job.requirements)+'</p><footer>移动 '+job.move+' · '+(job.magic?'可使用魔法':'不可使用魔法')+(job.gender?' · '+job.gender+'性限定':'')+(job.dlc?' · DLC':'')+'</footer>'+(M.MasteryUI?.rewards(u,job.id)||'')+'<button type="button" data-reclass="'+job.id+'"'+(reason?' disabled':'')+' title="'+esc(reason||'战斗中转职会结束行动')+'">'+esc(reason||(certified?'切换职业 · 已取得资格':'使用转职证'))+'</button></article>';
+        return '<article class="class-card'+(job.id===u.classId?' is-current':'')+'"><div><strong>'+esc(job.name)+'</strong>'+(job.id===u.classId?'<span class="class-badge">当前职业</span>':'')+'</div><small>'+esc(job.en)+'</small><p>擅长 '+esc(job.specialties)+'</p><p>'+esc(job.requirements)+'</p><footer>移动 '+job.move+' · '+(job.magic?'可使用魔法':'不可使用魔法')+(job.gender?' · '+job.gender+'性限定':'')+(job.dlc?' · DLC':'')+'</footer>'+(job.skill?'<p><b>职业固有 · '+esc(job.skill.name)+'</b><br>'+esc(job.skill.description)+'</p>':'')+(M.MasteryUI?.rewards(u,job.id)||'')+'<button type="button" data-reclass="'+job.id+'"'+(reason?' disabled':'')+' title="'+esc(reason||'战斗中转职会结束行动')+'">'+esc(reason||(certified?'切换职业 · 已取得资格':'使用转职证'))+'</button></article>';
       }).join('')+'</div></section>').join('')+
       '<p class="loadout-footnote">转职后移动、移动类型、武器类别、魔法使用与职业成长率立即生效，已学魔法记录保留。专精经验与奖励在职业目录和「职业专精」页查看；满条自动习得，转职保留进度。</p>';
   }
@@ -88,7 +88,7 @@
       body=(!I.magicAllowed(u)?'<p class="loadout-notice is-locked">当前职业不能使用魔法；已学记录保留，转为魔法职业后可继续施放。</p>':'')+'<div class="loadout-section-title"><strong>已学魔法 <small>'+u.learnedSpells.length+' 种</small></strong><span>不占背包 · 每次出手消耗 1 次 · 下一章恢复</span></div><div class="spell-list">'+
         (u.learnedSpells.length?u.learnedSpells.map(id=>{
           const s=Magic.get(id),selected=u.equippedWeapon===id;
-          return '<article class="spell-card'+(selected?' is-equipped':'')+'"><span class="bag-icon">'+icon(s)+'</span><div class="bag-copy"><strong>'+esc(s.name)+' <small>'+esc(s.en)+'</small></strong><small>'+Magic.schoolName(s)+' · '+s.rank+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></div><div class="spell-charge"><b>'+u.spellUses[id]+'<small>/'+s.uses+'</small></b>'+(s.support?'<small>战斗中使用辅助魔法</small>':'<button type="button" data-spell-equip="'+id+'"'+(dis||(!I.magicAllowed(u)||!u.spellUses[id]?' disabled':''))+'>'+(selected?'当前攻击':'设为攻击')+'</button>')+'</div></article>';
+          return '<article class="spell-card'+(selected?' is-equipped':'')+'"><span class="bag-icon">'+icon(s)+'</span><div class="bag-copy"><strong>'+esc(s.name)+' <small>'+esc(s.en)+'</small></strong><small>'+Magic.schoolName(s)+' · '+s.rank+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></div><div class="spell-charge"><b>'+u.spellUses[id]+'<small>/'+I.spellCap(u,s)+'</small></b>'+(s.support?'<small>战斗中使用辅助魔法</small>':'<button type="button" data-spell-equip="'+id+'"'+(dis||(!I.magicAllowed(u)||!u.spellUses[id]?' disabled':''))+'>'+(selected?'当前攻击':'设为攻击')+'</button>')+'</div></article>';
         }).join(''):'<p class="loadout-empty">该角色目前未学会魔法。法师的魔法记录在这里，无需领取魔法书。</p>')+'</div>'+
         '<div class="loadout-section-title"><strong>等级学法术</strong><span>'+(Magic.learningFor(u).length?'角色专属学习表；按等级自动习得':'暂未开放魔法学习')+'；等级安排为本作设定</span></div><div class="spell-reference">'+(Magic.learningFor(u).length?Magic.learningFor(u).map(row=>'<article><strong>Lv.'+row.level+' · '+esc(Magic.get(row.id).name)+'</strong><p>'+(u.learnedSpells.includes(row.id)?'已习得':'达到等级后自动习得')+'</p></article>').join(''):'<p>该角色暂时不可学习任何魔法；转为魔法职业也不会自动习得。</p>')+'</div><details class="spell-codex"><summary>风花雪月魔法图鉴 · 36 种可学习魔法</summary><p class="loadout-footnote">数值来自 Serenes Forest。下表为参考图鉴；各角色只可使用已学魔法，当前职业须允许魔法。</p>'+['black','dark','faith'].map(school=>'<h4>'+Magic.schoolName({school})+'</h4><div class="spell-reference">'+Magic.items.filter(s=>s.school===school).map(s=>'<article><strong>'+esc(s.name)+' <small>'+s.rank+' · '+s.uses+'次</small></strong><small>'+esc(s.en)+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></article>').join('')+'</div>').join('')+'</details>';
     }
@@ -100,6 +100,7 @@
   const baseUnitInfo=UP.renderUnitInfo;
   UP.renderUnitInfo=function(u){baseUnitInfo.call(this,u);if(!u)return;
     const growth=this.dom.infoBody.querySelector('.unit-growth');
+    const classSkill=M.Classes.get(u.classId)?.skill;if(growth&&classSkill)growth.insertAdjacentHTML('beforeend','<aside class="class-current"><strong>职业固有 · '+esc(classSkill.name)+'</strong><p>'+esc(classSkill.description)+'</p></aside>');
     if(growth&&M.Talents)growth.insertAdjacentHTML('beforeend',talentSummary(u));
     const guard=M.Talents?.guardBonus(u,this.game.map)||0;
     if(M.Talents?.defBonus(u))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">守备＋3 · 命中＋10</span>');
@@ -107,7 +108,7 @@
     const line=this.dom.infoBody.querySelector('.weapon-line');
     if(line&&!u.weapon.cannotAttack)line.append(' · '+(u.weapon.kind==='unarmed'?'无耐久消耗':u.weapon.kind==='spell'?'剩余 '+u.spellUses[u.weaponId]+'/'+u.weapon.uses+' 次':'耐久 '+(u.inventory.find(i=>i.id===u.weaponId&&i.uses>0)?.uses||0)+'/'+u.weapon.uses));
     if(u.id==='nina'&&M.Talents?.active(u,3))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">拳拳到肉 · 下次拳套／空手伤害＋'+(u.talentAttackCount||0)+'</span>');
-    const labels={masteryDance:'特殊舞蹈 · 技巧／速度／幸运＋4',masteryTransmute:'魔力转换 · 七项属性＋3',masterySealDef:'防守封锁 · 守备−6',masterySealRes:'魔防封锁 · 魔防−6',defDown:'守备−5',spdDown:'速度−5',moveDown:'移动−5',talentResDown:'魔力打击 · 魔防／守备−5',frostSpeedDown:'冰霜剑气 · 速度−6',silence:'沉默',ward:'魔防支援',poison:'中毒'};
+    const labels={classDance:'鬼舞 · 速度／技巧＋5',classMagicSeal:'魔封 · 无法使用魔法',classNoCounter:'舍身制敌 · 下次主动交战无法反击',classRangerAvoid:'神光步 · 回避＋15',masteryDance:'特殊舞蹈 · 技巧／速度／幸运＋4',masteryTransmute:'魔力转换 · 七项属性＋3',masterySealDef:'防守封锁 · 守备−6',masterySealRes:'魔防封锁 · 魔防−6',defDown:'守备−5',spdDown:'速度−5',moveDown:'移动−5',talentResDown:'魔力打击 · 魔防／守备−5',frostSpeedDown:'冰霜剑气 · 速度−6',silence:'沉默',ward:'魔防支援',poison:'中毒'};
     for(const [id,n] of Object.entries(u.status))if(n&&id!=='frostFresh'&&!(M.Talents?.immune(u)&&['defDown','spdDown','moveDown','talentResDown','frostSpeedDown','masterySealDef','masterySealRes'].includes(id)))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">'+esc(labels[id]||id)+(id==='ward'?'＋'+n:id==='frostSpeedDown'?' · 剩余'+n+'回合':'')+'</span>');
     if(u.equippedAccessory)this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">'+esc(I.item(u.equippedAccessory).name)+'</span>');
   };
@@ -124,7 +125,7 @@
     const rows=this.supportSpells(u,healing).map(id=>{
       const spell=Magic.get(id), count=this.game.supportTargets(u,id).length;
       return '<button type="button" class="battle-loadout-row" data-support-choice="'+esc(id)+'"'+(count?'':' disabled')+'>'+
-        '<span class="bag-icon">'+icon(spell)+'</span><span><strong>'+esc(spell.name)+'</strong><small>射程 '+Magic.rangeOf(spell,u).join('–')+' · '+count+' 个目标</small></span><b>'+u.spellUses[id]+' / '+spell.uses+'</b></button>';
+        '<span class="bag-icon">'+icon(spell)+'</span><span><strong>'+esc(spell.name)+'</strong><small>射程 '+Magic.rangeOf(spell,u).join('–')+' · '+count+' 个目标</small></span><b>'+u.spellUses[id]+' / '+I.spellCap(u,spell)+'</b></button>';
     });
     const card=this.openActionPicker('<h3>'+(healing?'治疗':'辅助魔法')+'</h3><div class="battle-loadout-list">'+rows.join('')+
       '</div><button type="button" class="command-back" data-overlay-close>‹ 返回行动</button>');
@@ -132,7 +133,7 @@
   };
   UP.chooseSupportTarget=function(caster,id){
     const s=Magic.get(id),targets=this.game.supportTargets(caster,id),amount=Magic.healAmount(s,caster);
-    this.openActionPicker('<div class="modal-kicker">FAITH MAGIC</div><h2 class="modal-title" id="overlay-title">'+esc(s.name)+' · 选择目标</h2><p class="modal-sub">'+esc(s.description)+' 剩余 '+caster.spellUses[id]+'/'+s.uses+' 次。</p><div class="battle-loadout-list">'+targets.map(t=>'<button class="battle-loadout-row" data-support-target="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>HP '+t.hp+'/'+t.maxHp+' · 距离 '+M.Grid.manhattan(caster,t)+' 格'+(['heal','fortify'].includes(s.effect)?' · 预计回复 '+Math.min(t.maxHp-t.hp,amount):'')+'</small></span><b>'+(s.effect==='fortify'||s.effect==='restore'?'范围内全体':'选择')+'</b></button>').join('')+'</div><div class="modal-actions"><button class="modal-btn" data-support-back>返回魔法</button></div>');
+    this.openActionPicker('<div class="modal-kicker">FAITH MAGIC</div><h2 class="modal-title" id="overlay-title">'+esc(s.name)+' · 选择目标</h2><p class="modal-sub">'+esc(s.description)+' 剩余 '+caster.spellUses[id]+'/'+I.spellCap(caster,s)+' 次。</p><div class="battle-loadout-list">'+targets.map(t=>'<button class="battle-loadout-row" data-support-target="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>HP '+t.hp+'/'+t.maxHp+' · 距离 '+M.Grid.manhattan(caster,t)+' 格'+(['heal','fortify'].includes(s.effect)?' · 预计回复 '+Math.min(t.maxHp-t.hp,amount):'')+'</small></span><b>'+(s.effect==='fortify'||s.effect==='restore'?'范围内全体':'选择')+'</b></button>').join('')+'</div><div class="modal-actions"><button class="modal-btn" data-support-back>返回魔法</button></div>');
     const back=()=>this.showSupportSpells(caster,M.Talents.healingSpell(s));
     this.pickerBack=back;
     this.actionPickerCard.querySelector('[data-support-back]').onclick=back;

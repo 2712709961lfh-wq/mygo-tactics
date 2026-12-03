@@ -1,5 +1,5 @@
 /* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-03.
- * Class modifiers: Serenes Forest FE3H player growths, verified 2026-11-12.
+ * Class modifiers: FE3H retained classes + user-defined custom master growths (v5.35.0).
  * Eight supplied stats only; movement and charm are not rolled. */
 (function(global){
   'use strict';
@@ -566,6 +566,7 @@
   }
 };
   for(const p of Object.values(personal)){Object.freeze(p.rates);Object.freeze(p);}
+  for(const [id,r] of Object.entries(M.Classes.growthCorrections))classRates[id]=Object.fromEntries(['maxHp','str','mag','dex','spd','lck','def','res'].map(k=>[k,r[k]||0]));
   for(const id of Object.keys(classRates))if(!M.Classes.get(id))delete classRates[id];
   for(const rates of Object.values(classRates))Object.freeze(rates);
   M.GrowthData=Object.freeze({personal:Object.freeze(personal),classes:Object.freeze(classRates),

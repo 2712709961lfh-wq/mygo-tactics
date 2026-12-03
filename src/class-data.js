@@ -1,6 +1,6 @@
 /* Fire Emblem: Three Houses playable class catalogue.
  * Beginner/intermediate/advanced follow the custom roster as of v5.33.0.
- * Master classes are unchanged. Retired definitions only migrate old saves
+ * Master classes replaced with ten custom classes in v5.35.0. Retired definitions only migrate old saves
  * and preserve authored enemy templates; they cannot be certified.
  * Ordinary certification uses level + seal; special prerequisites remain.
  * Certified classes can be reused. See docs/CLASSES.md for reference boundaries.
@@ -13,7 +13,7 @@
     {id:'beginner', name:'初级', level:5},
     {id:'intermediate', name:'中级', level:10},
     {id:'advanced', name:'高级', level:20},
-    {id:'master', name:'最上级', level:30}
+    {id:'master', name:'最高级', level:30}
   ].map(Object.freeze));
   // id, Chinese label, English label, certification skills / unlock condition,
   // teaching specialties, base movement, magic availability, gender restriction.
@@ -73,20 +73,63 @@
       ['valkyrie','瓦尔基里','Valkyrie','理学 B、马术 B','理学、信仰、马术',6,true,'女']
     ]
   };
+  const oldMasterIds=rows.master.map(row=>row[0]);
+  const customMaster=[
+    ['star_swordsman','星之剑士','Star Swordsman','最高级转职证','剑',5,false],
+    ['spellblade_soul','封魔剑魂','Spellblade Soul','首次转职暂未开放','剑、理学、信仰',5,true],
+    ['saint_fighter','圣斗士','Saint Fighter','最高级转职证','格斗、斧',5,false],
+    ['radiant_ranger','神光游侠','Radiant Ranger','最高级转职证','剑、弓',5,false],
+    ['ghost_dancer','鬼舞者','Ghost Dancer','首次转职暂未开放','剑、弓',5,false],
+    ['holy_skywing','神圣天翼兵','Holy Skywing','最高级转职证','剑、枪、弓、飞行',7,false],
+    ['black_skywing','黑天翼兵','Black Skywing','最高级转职证','理学、信仰、飞行',7,true],
+    ['archbishop','大主教','Archbishop','最高级转职证','理学、信仰',5,true],
+    ['tyrant','暴君','Tyrant','首次转职暂未开放','斧',5,false],
+    ['emperor','皇帝','Emperor','最高级转职证','剑、枪',5,false]
+  ];
+  rows.master.push(...customMaster);
+  const lockedIds=new Set(['spellblade_soul','ghost_dancer','tyrant']);
+  const customIds=new Set(customMaster.map(row=>row[0]));
+  const classSkills={
+    star_swordsman:['星闪','装备剑时，命中与回避＋15。'],
+    spellblade_soul:['魔剑','使用剑攻击时，以目标有效守备与魔防中较低的一项计算伤害；攻击属性仍按武器类型决定。'],
+    saint_fighter:['舍身制敌','主动发动：消耗生命上限10%的HP（向上取整，至少保留1HP），接下来主动发起的一整场交战中敌人无法反击。'],
+    radiant_ranger:['神光步','主动攻击后回避＋15，持续到自己下一次行动；新的主动攻击可重新获得。'],
+    ghost_dancer:['跳舞','让相邻已行动的同伴再次行动，速度、技巧各＋5，持续至本次所属阶段结束；不能对另一名鬼舞者使用。'],
+    holy_skywing:['御风','有效速度比敌人高至少7时，对该敌人的命中＋20、回避＋10。'],
+    black_skywing:['黑魔之眼','黑魔法（不含暗魔法）每章使用上限翻倍；命中敌人后施加魔封，使其无法使用任何魔法，持续至目标下一次所属阶段结束。'],
+    archbishop:['神魔加护','白魔法每章使用上限翻倍；使用攻击型白魔法时必杀＋10。'],
+    tyrant:['血斩','装备斧时命中＋20；每次斧攻击命中后，回复实际造成HP损失的50%（向下取整）。'],
+    emperor:['后击毙命','作为防守方反击（包括防守追击）时，命中＋15、力量＋5。']
+  };
+  const growthCorrections={
+    star_swordsman:{maxHp:20,str:15,spd:15,dex:15,lck:10},
+    spellblade_soul:{maxHp:15,str:10,mag:10,spd:15,dex:15,res:5},
+    saint_fighter:{maxHp:25,str:20,spd:10,dex:10,def:5},
+    radiant_ranger:{maxHp:10,str:10,mag:5,spd:20,dex:15,lck:10},
+    ghost_dancer:{maxHp:10,str:10,mag:10,spd:20,dex:10,def:5,res:10},
+    holy_skywing:{maxHp:25,str:10,mag:10,spd:15,dex:10,def:5,res:10,lck:10},
+    black_skywing:{maxHp:10,mag:15,spd:15,dex:15,res:5,lck:10},
+    archbishop:{maxHp:10,mag:20,spd:5,dex:10,res:15,lck:5},
+    tyrant:{maxHp:25,str:25,dex:5,def:15},
+    emperor:{maxHp:40,str:10,def:15,res:10}
+  };
+  for(const r of Object.values(growthCorrections))Object.freeze(r);
   const dlc = new Set(['trickster','war_monk','war_cleric','dark_flier','valkyrie']);
   const cavalry = new Set(['cavalier','paladin','great_knight','bow_knight','dark_knight','holy_knight','valkyrie']);
-  const flying = new Set(['pegasus_knight','wyvern_rider','falcon_knight','wyvern_lord','dark_flier']);
+  const flying = new Set(['pegasus_knight','wyvern_rider','falcon_knight','wyvern_lord','dark_flier','holy_skywing','black_skywing']);
   const armored = new Set(['armored_knight','fortress_knight','great_knight']);
-  const sealFor=(id,tier)=>id==='dancer'?'dancer_seal':['dark_mage','dark_bishop'].includes(id)?'dark_seal':dlc.has(id)?'abyssian_seal':({beginner:'beginner_seal',intermediate:'intermediate_seal',advanced:'advanced_seal',master:'master_seal'}[tier]||null);
-  const sealNames={beginner_seal:'初级转职证',intermediate_seal:'中级转职证',advanced_seal:'高级转职证',master_seal:'最上级转职证',dark_seal:'暗魔法转职证',abyssian_seal:'地下转职证',dancer_seal:'舞者转职证'};
-  const retiredIds = new Set(['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop']);
+  const sealFor=(id,tier)=>lockedIds.has(id)?null:id==='dancer'?'dancer_seal':['dark_mage','dark_bishop'].includes(id)?'dark_seal':dlc.has(id)?'abyssian_seal':({beginner:'beginner_seal',intermediate:'intermediate_seal',advanced:'advanced_seal',master:'master_seal'}[tier]||null);
+  const sealNames={beginner_seal:'初级转职证',intermediate_seal:'中级转职证',advanced_seal:'高级转职证',master_seal:'最高级转职证',dark_seal:'暗魔法转职证',abyssian_seal:'地下转职证',dancer_seal:'舞者转职证'};
+  const retiredIds = new Set(['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop',...oldMasterIds]);
   // The complete old metadata is private: no retired class enters the UI,
   // reclass APIs, mastery catalogue or player growth tables.
   const definitions = tiers.flatMap(tier => rows[tier.id].map(row => Object.freeze({
     id:row[0], name:row[1], en:row[2], tier:tier.id, tierName:tier.name,
     minLevel:tier.level, referenceRequirements:row[3],
     seal:sealFor(row[0],tier.id), prerequisite:row[0]==='dark_bishop'?'dark_mage':row[0]==='trickster'?'thief':null,
-    requirements:row[0]==='dancer'?'舞者转职证':tier.id==='base'?'初始职业，无需转职证':'Lv.'+tier.level+' · '+sealNames[sealFor(row[0],tier.id)]+(row[0]==='dark_bishop'?' · 需暗术师资格':row[0]==='trickster'?' · 需盗贼资格':''),
+    firstCertificationLocked:lockedIds.has(row[0]),custom:customIds.has(row[0]),
+    skill:classSkills[row[0]]?Object.freeze({name:classSkills[row[0]][0],description:classSkills[row[0]][1]}):null,
+    requirements:lockedIds.has(row[0])?'Lv.30 · 首次转职暂未开放':row[0]==='dancer'?'舞者转职证':tier.id==='base'?'初始职业，无需转职证':'Lv.'+tier.level+' · '+sealNames[sealFor(row[0],tier.id)]+(row[0]==='dark_bishop'?' · 需暗术师资格':row[0]==='trickster'?' · 需盗贼资格':''),
     specialties:row[4], move:row[5],
     magic:row[6], gender:row[7] || null, dlc:dlc.has(row[0]),
     movement:flying.has(row[0])?'飞行':cavalry.has(row[0])?'骑乘':'步行',
@@ -96,21 +139,21 @@
   const items = Object.freeze(definitions.filter(item => !retiredIds.has(item.id)));
   const byId = new Map(items.map(item => [item.id, item]));
   const paths = Object.freeze({
-    tomori:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
-    anon:'战士 → 弓箭手 → 狙击手 → 弓骑士',
-    rana:'士兵 → 天翼兵 → 圣飞马骑士',
-    soyo:'魔法师 → 术师 / 牧师 → 术士 / 主教 → 格莫瑞',
-    taki:'战士 → 土匪 → 要塞 → 飞龙将领',
-    xueyue:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
-    subaru:'术师 → 术士 / 主教 → 格莫瑞'
+    tomori:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者 → 星之剑士',
+    anon:'战士 → 弓箭手 → 狙击手 → 神光游侠',
+    rana:'士兵 → 天翼兵 → 神圣天翼兵',
+    soyo:'魔法师 → 术师 / 牧师 → 术士 / 主教 → 大主教 / 黑天翼兵',
+    taki:'战士 → 土匪 → 要塞 → 圣斗士 / 皇帝',
+    xueyue:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者 → 星之剑士',
+    subaru:'术师 → 术士 / 主教 → 大主教 / 黑天翼兵'
   });
   function apply(u,id){
     const job=byId.get(id);if(!job)throw Error('未知职业');
-    u.combatArtId=null;u.classId=id;u.className=job.name;u.move=job.move;
+    u.combatArtId=null;if(u.status){delete u.status.classNoCounter;delete u.status.classRangerAvoid;}u.classId=id;u.className=job.name;u.move=job.move;
     u.tags=u.tags.filter(t=>!['armor','flying','cavalry'].includes(t)).concat(job.tags);
     const names={sword:'剑',lance:'枪',axe:'斧',bow:'弓',gauntlet:'格斗'};
     u.weaponTypes=Object.keys(names).filter(k=>job.specialties.split('、').includes(names[k]));
-    if(!u.weaponTypes.length)u.weaponTypes=['sword'];
+    if(!u.weaponTypes.length&&!job.custom)u.weaponTypes=['sword'];
     u.certifiedClasses=u.certifiedClasses||[];
     if(!u.certifiedClasses.includes(id))u.certifiedClasses.push(id);
     M.Inventory.learn(u);M.Inventory.sync(u);
@@ -131,6 +174,7 @@
     }
     if(!s.certified.includes(s.id))throw Error('存档职业资格缺失');
     const retired=s.certified.filter(id=>retiredIds.has(id));
+    u._retiredClassId=retiredIds.has(s.id)?s.id:null;
     const current=retiredIds.has(s.id)?u.classId:s.id;
     u.certifiedClasses=s.certified.filter(id=>!retiredIds.has(id));
     if(!u.certifiedClasses.includes(current))u.certifiedClasses.push(current);
@@ -138,7 +182,28 @@
     if(current!==u.classId||s.certified.length>1)apply(u,current);
     return retired;
   }
-  M.Classes = Object.freeze({tiers, items, paths,apply,restore,
+  function bonus(u,key,context={},foe){
+    let n=0;const job=u.classId,sword=u.weapon?.type==='sword',axe=u.weapon?.type==='axe';
+    if(job==='star_swordsman'&&sword&&['hit','avoid'].includes(key))n+=15;
+    if(job==='holy_skywing'&&['hit','avoid'].includes(key)&&foe&&M.Combat.speedOf(u)-M.Combat.speedOf(foe)>=7)n+=key==='hit'?20:key==='avoid'?10:0;
+    if(job==='tyrant'&&axe&&key==='hit')n+=20;
+    if(job==='emperor'&&context.initiatorId&&context.initiatorId!==u.id)n+=key==='hit'?15:key==='str'?5:0;
+    if(job==='archbishop'&&key==='crit'&&u.weapon?.kind==='spell'&&M.Magic.get(u.weapon.id)?.school==='faith'&&!u.weapon.support)n+=10;
+    if(job==='radiant_ranger'&&key==='avoid'&&u.status?.classRangerAvoid&&context.initiatorId!==u.id)n+=15;
+    if(u.status?.classDance&&['spd','dex'].includes(key))n+=5;
+    return n;
+  }
+  function spellCap(u,spell){const base=M.Magic.get(spell.id)?.uses??spell.uses;return base*((u.classId==='black_skywing'&&spell.school==='black'||u.classId==='archbishop'&&spell.school==='faith')?2:1);}
+  function strikeEffects(a,b,strike){
+    strike.classHealing=0;
+    if(!strike.hit)return;
+    if(a.classId==='black_skywing'&&b.hp>0){b.status.classMagicSeal=1;strike.classMagicSeal=true;}
+    if(a.classId==='tyrant'&&strike.weaponType==='axe'){
+      const actual=Math.min(Math.max(0,b.hp-(b.hpFloor||0)),strike.finalDamage);
+      strike.classHealing=Math.min(a.maxHp-a.hp,Math.floor(actual/2));a.hp+=strike.classHealing;
+    }
+  }
+  M.Classes = Object.freeze({bonus,spellCap,strikeEffects,growthCorrections:Object.freeze(growthCorrections),tiers, items, paths,apply,restore,
     get:id => byId.get(id) || null,
     retired:id => retiredIds.has(id) ? legacyById.get(id) : null,
     forUnit:u => byId.get(u.classId) || (u.side==='enemy' ? legacyById.get(u.classId) : null) || null,

@@ -17,8 +17,8 @@ test('九人成长率与2026-12-03新版Excel全部72项一致',()=>{
   assert.equal(source.updated,'2026-12-03');
   assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../',source.source))).digest('hex'),source.sha256);
 });
-test('36个职业成长修正齐全，当前职业实际成长含负修正',()=>{
-  for(const c of M.Classes.items)assert(D.classes[c.id],c.id);assert.equal(Object.keys(D.classes).length,36);
+test('32个职业成长修正齐全，当前职业实际成长含负修正',()=>{
+  for(const c of M.Classes.items)assert(D.classes[c.id],c.id);assert.equal(Object.keys(D.classes).length,32);
   const g=new M.Game();assert.equal(G.rates(g.getUnit('tomori')).maxHp,50);assert.equal(G.rates(g.getUnit('tomori')).spd,60);assert.equal(G.rates(g.getUnit('tomori')).res,25);
   assert.equal(G.rates(g.getUnit('soyo')).maxHp,30);assert.equal(G.rates(g.getUnit('soyo')).mag,60);assert.equal(G.rates(g.getUnit('soyo')).res,45);
 });

@@ -7,7 +7,7 @@
   const tabs = [['stats','状态'],['growth','成长率'],['bag','背包配置'],['magic','已学魔法'],['classes','职业目录'],['mastery','职业专精']];
   const icon = e => e.kind === 'unarmed' ? '<span class="sheet-glyph">拳</span>' : e.kind === 'key' ? '<span class="sheet-glyph">⚿</span>' :
     '<img alt="" src="' + (global.MYGO_EQUIPMENT_ICONS?.[e.kind === 'spell' ? 'spell_' + e.id : e.icon] || 'assets/equipment/icons/' + (e.kind === 'spell' ? 'spell_' + e.id : e.icon) + '.png') + '">';
-  const uses = (u, e, slot) => e.kind === 'unarmed' ? '∞' : e.kind === 'spell' ? (u.spellUses[e.id] || 0) + ' / ' + e.uses : e.uses != null ? (slot?.uses ?? 0) + ' / ' + e.uses : '—';
+  const uses = (u, e, slot) => e.kind === 'unarmed' ? '∞' : e.kind === 'spell' ? (u.spellUses[e.id] || 0) + ' / ' + M.Inventory.spellCap(u,e) : e.uses != null ? (slot?.uses ?? 0) + ' / ' + e.uses : '—';
   const skill = (name, meta, description, active = true) => '<details class="sheet-skill' + (active ? '' : ' is-locked') + '" name="unit-skill"><summary><span class="skill-seal" aria-hidden="true">◇</span><strong>' + esc(name) + '</strong><small>' + esc(meta) + '</small></summary><p>' + esc(description) + '</p></details>';
 
   UP.ensureCommands = function () {
@@ -123,11 +123,12 @@
       addCommand(label, className, () => this.showSupportSpells(u, healing),
         canCast ? '' : '当前没有有效目标或可用次数');
     }
-    if (u.classId === 'dancer') {
+    if (u.classId === 'ghost_dancer') {
       addCommand('跳舞', 'dance-action', () => this.chooseMasteryTarget(u, 'dance'),
-        M.Mastery.assistTargets(this.game, u, 'dance').length ? '' : '需要相邻且已行动的非舞者同伴');
+        M.Mastery.assistTargets(this.game, u, 'dance').length ? '' : '需要相邻且已行动的非鬼舞者同伴');
     }
-    const ordered = ['attack','equip-action','heal-action','dance-action','support-action','loadout-action'];
+    if(u.classId==='saint_fighter')addCommand(u.status.classNoCounter?'舍身制敌 · 已发动':'舍身制敌 · HP−'+Math.ceil(u.maxHp*.1),'class-skill-action',()=>{try{const r=this.game.activateClassSkill(u);this.updateAll();this.enterActionMode();this.showToast('消耗 '+r.cost+' HP，下次主动交战敌人无法反击。','success');}catch(e){this.showToast(e.message,'error');}},this.game.classSkillReason(u));
+    const ordered = ['attack','equip-action','heal-action','dance-action','class-skill-action','support-action','loadout-action'];
     const rank = b => {
       const index = ordered.findIndex(name => b.classList.contains(name));
       if (index >= 0) return index;
@@ -166,11 +167,13 @@
     const C = M.Combat, w = u.weapon;
     const need = M.Growth.required(u.level), p = M.Mastery.progress(u), arts = M.Mastery.availableArts(u);
     const total = C.statTotalOf(u), guard = M.Talents?.guardBonus(u,map) || 0;
-    const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,guard+(M.Talents?.defBonus(u)||0)],['技巧',u.dex,M.Talents?.dexBonus(u)||0],['魔防',u.res,guard],['速度',u.spd,0],['移动',u.move,0]];
+    const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,guard+(M.Talents?.defBonus(u)||0)],['技巧',u.dex,(M.Talents?.dexBonus(u)||0)+(M.Mastery.bonus(u,'dex')||0)],['魔防',u.res,guard],['速度',u.spd,M.Mastery.bonus(u,'spd')||0],['移动',u.move,0]];
     const itemRow = (e,slot,equipped=false) => '<div class="sheet-item' + (equipped ? ' is-equipped' : '') + '"><span class="sheet-item-icon">' + icon(e) + '</span><strong>' + esc(e.name) + '</strong><span>' + uses(u,e,slot) + '</span></div>';
     const talentRows = M.Talents.list(u).map(t => skill(t.name,(t.slot === 0 ? '通用' : '个人') + ' · ' + (t.active ? '已觉醒' : 'Lv.' + t.level),t.description,t.active)).join('');
     const abilities = u.masteryEquipped || [];
-    const equipped = abilities.map(id => M.Mastery.abilities[id]).filter(Boolean).map(s => skill(s.name,'已装备',s.description)).join('');
+    const innate=M.Classes.get(u.classId)?.skill;
+    const classStates=[['classDance','鬼舞','速度、技巧各＋5。'],['classMagicSeal','魔封','无法使用攻击和辅助魔法，持续至下次所属阶段结束。'],['classNoCounter','舍身制敌','下一次主动交战无法被反击。'],['classRangerAvoid','神光步','回避＋15，持续到下一次行动。']].filter(([id])=>u.status[id]).map(([,name,description])=>skill(name,'当前状态',description)).join('');
+    const equipped = classStates+(innate?skill(innate.name,'职业固有 · 不占专精栏',innate.description):'')+abilities.map(id => M.Mastery.abilities[id]).filter(Boolean).map(s => skill(s.name,'已装备',s.description)).join('');
     return '<div class="status-sheet"><section class="sheet-column sheet-person"><h4>个人情报</h4><h3 class="sheet-name">' + esc(u.name) + '<span>' + esc(u.gender || '') + '</span></h3><div class="sheet-identity"><canvas width="192" height="192" data-sheet-portrait></canvas><dl><div><dt>职业</dt><dd>' + esc(u.className) + '</dd></div><div><dt>等级</dt><dd>Lv. ' + u.level + '</dd></div><div><dt>状态</dt><dd>' + (u.dead ? '撤退' : u.side==='enemy' ? '敌军' : u.side==='ally' ? '友军' : u.acted ? '已行动' : '可行动') + '</dd></div></dl></div>' +
       '<div class="sheet-hp"><span>HP</span><strong>' + u.hp + '<small> / ' + u.maxHp + '</small></strong><i style="--fill:' + clamp(u.hp / u.maxHp * 100,0,100) + '%"></i></div>' +
       (u.side === 'player' ? '<div class="sheet-experience"><div><span>EXP</span><b>' + (need ? u.exp + ' / ' + need : 'MAX') + '</b></div><i style="--fill:' + (need ? clamp(u.exp / need * 100,0,100) : 100) + '%"></i></div>' : '') +

@@ -57,7 +57,7 @@
     falcon_knight:['defiant_avoid'],wyvern_lord:['defiant_crit'],mortal_savant:['warding_blow'],great_knight:['defiant_def'],bow_knight:['defiant_spd'],dark_knight:['seal_resistance'],holy_knight:['defiant_res'],gremory:['defiant_mag'],war_master:['quick_riposte','war_masters_strike'],trickster:['duelists_blow','foul_play'],war_monk:['brawl_avoid','pneuma_gale'],war_cleric:['brawl_avoid','pneuma_gale'],dark_flier:['transmute'],valkyrie:['uncanny_blow']
   };
   for(const job of M.Classes.items){const required=job.id==='dancer'||job.dlc?150:({base:20,beginner:60,intermediate:100,advanced:150,master:200})[job.tier];
-    jobs[job.id]=Object.freeze({id:job.id,required,rewards:Object.freeze(rows[job.id].map(id=>abilities[id]||arts[id]))});}
+    jobs[job.id]=Object.freeze({id:job.id,required,rewards:Object.freeze((rows[job.id]||[]).map(id=>abilities[id]||arts[id]))});}
   Object.freeze(abilities);Object.freeze(arts);Object.freeze(jobs);
   function get(id){return jobs[id]||null;}
   function progress(u,id=u?.classId){const j=get(id);if(!j)return null;const xp=u.classXp?.[id]||0;return {...j,xp,mastered:xp>=j.required};}
@@ -80,7 +80,7 @@
     if(!s||s.version!==1||s.starterVersion!==undefined&&s.starterVersion!==1||!s.xp||typeof s.xp!=='object'||Array.isArray(s.xp)||!Array.isArray(s.equipped)||s.equipped.length>5||new Set(s.equipped).size!==s.equipped.length)throw Error('存档职业专精数据无效');
     const oldRewards=[];
     for(const [id,xp] of Object.entries(s.xp)){
-      const retired=M.Classes.retired(id),required=get(id)?.required||(id==='dancer'?150:retired?.tier==='intermediate'?100:retired?.tier==='advanced'?150:0);
+      const retired=M.Classes.retired(id),required=get(id)?.required||(id==='dancer'?150:retired?.tier==='intermediate'?100:retired?.tier==='advanced'?150:retired?.tier==='master'?(retired.dlc?150:200):0);
       if(!required||!(retired?retiredClasses:(u.certifiedClasses||[])).includes(id)||!Number.isInteger(xp)||xp<0||xp>required||u.side==='enemy'&&xp)throw Error('存档职业经验无效');
       if(retired&&xp===required)oldRewards.push(...rows[id]);
     }
@@ -114,7 +114,7 @@
     return {...(report||{unitId:u.id,name:u.name,gained:0,before:{level:u.level,exp:u.exp,required:M.Growth.required(u.level)},after:{level:u.level,exp:u.exp,required:M.Growth.required(u.level)},levels:[]}),mastery};
   }
   function bonus(u,key,context={},foe){
-    const initiates=context.initiatorId===u.id;let n=0;
+    const initiates=context.initiatorId===u.id;let n=M.Classes.bonus(u,key,context,foe);
     if(u.hp<u.maxHp/4){if(['str','mag','spd','def','res'].includes(key)&&has(u,'defiant_'+key))n+=8;if(key==='avoid'&&has(u,'defiant_avoid'))n+=30;if(key==='crit'&&has(u,'defiant_crit'))n+=50;}
     if(initiates){if(key==='str'&&has(u,'death_blow'))n+=6;if(key==='mag'&&has(u,'fiendish_blow'))n+=6;if(key==='def'&&has(u,'armored_blow'))n+=6;if(key==='res'&&has(u,'warding_blow'))n+=6;if(key==='as'&&has(u,'darting_blow'))n+=6;if(key==='avoid'&&has(u,'duelists_blow'))n+=20;if(key==='hit'&&has(u,'uncanny_blow'))n+=30;}
     if(key==='hit'&&has(u,'hit20'))n+=20;
@@ -184,7 +184,7 @@
   function actionReady(game,u){return !!u&&u.side==='player'&&!u.dead&&u.hp>0&&!u.escaped&&!u.acted&&game.phase==='player'&&!game.isOver()&&!game.maskRetreatPending;}
   function assistTargets(game,u,id){
     if(!actionReady(game,u))return [];
-    if(id==='dance'){if(u.classId!=='dancer')return [];return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&t.classId!=='dancer'&&t.acted&&M.Grid.manhattan(u,t)===1);}
+    if(id==='dance'){if(u.classId!=='ghost_dancer')return [];return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&t.classId!=='ghost_dancer'&&t.acted&&M.Grid.manhattan(u,t)===1);}
     if(id==='steal'){if(!has(u,'steal')||u.inventory.length>=5)return [];return game.living('enemy').filter(t=>game.isUnitVisible(t)&&M.Grid.manhattan(u,t)===1&&M.Combat.speedOf(u)>M.Combat.speedOf(t)&&stealable(t).length);}
     const a=arts[id];if(!a?.assist||artReason(u,id))return [];
     return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&M.Grid.manhattan(u,t)>=1&&M.Grid.manhattan(u,t)<=a.range&&assistMoves(game,u,t,id));
@@ -193,7 +193,7 @@
   function useAssist(game,u,t,id,itemIndex){
     if(!assistTargets(game,u,id).some(x=>x.id===t?.id))throw Error('战技目标无效或无法行动');
     let moves=[];
-    if(id==='dance'){t.acted=false;t.talentSwapReady=false;if(has(u,'special_dance'))t.status.masteryDance=1;}
+    if(id==='dance'){t.acted=false;t.talentSwapReady=false;t.status.classDance=1;}
     else if(id==='steal'){const i=t.inventory[itemIndex];if(!i||!stealable(t).includes(i))throw Error('该物品不可偷取');u.inventory.push(t.inventory.splice(itemIndex,1)[0]);if(t.drops?.includes(i.id)){t.drops=t.drops.filter(id=>id!==i.id);t.stolenDrops=[...(t.stolenDrops||[]),i.id];}M.Inventory.sync(t);}
     else {moves=assistMoves(game,u,t,id);for(const p of moves){const unit=game.getUnit(p.id);unit.x=p.x;unit.y=p.y;}game.refreshParkDiscovery();}
     game.markActed(u);u.combatArtId=null;M.Inventory.sync(u);

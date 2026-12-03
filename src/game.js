@@ -341,10 +341,22 @@
 
     useMasteryAssist(unit,target,id,index){return MyGO.Mastery.useAssist(this,unit,target,id,index);}
 
+    classSkillReason(unit){
+      if(!unit||unit.classId!=='saint_fighter'||unit.side!=='player'||unit.dead||unit.hp<=0||unit.acted||unit.escaped||!this.isPlayerPhase()||this.isOver()||this.retreat)return '该角色现在无法发动职业技能';
+      if(unit.status.classNoCounter)return '已发动，等待下一次主动交战';
+      if(unit.hp<=Math.ceil(unit.maxHp*.1))return 'HP不足，发动后必须至少保留1HP';
+      return '';
+    }
+    activateClassSkill(unit){
+      const reason=this.classSkillReason(unit);if(reason)throw Error(reason);
+      const cost=Math.ceil(unit.maxHp*.1);unit.hp-=cost;unit.status.classNoCounter=1;return {cost};
+    }
+
     reclassReason(unit,id){
       const reason=this.reclassLockReason(unit),job=MyGO.Classes.get(id);if(reason)return reason;
       if(!unit.classId||!job)return '该角色不能转为此职业';
       if(job.id===unit.classId)return '当前已是该职业';
+      if(job.firstCertificationLocked&&!unit.certifiedClasses.includes(id))return '首次转职暂未开放';
       if(unit.level<job.minLevel)return '需要达到 Lv.'+job.minLevel;
       if(job.gender&&job.gender!==unit.gender)return job.gender+'性限定职业';
       if(job.prerequisite&&!unit.certifiedClasses.includes(job.prerequisite))return '需先取得'+MyGO.Classes.get(job.prerequisite).name+'资格';
@@ -412,11 +424,11 @@
     supportTargets(caster,spellId) {
       const s=MyGO.Magic.get(spellId);
       if(!s||!s.support||s.effect==='torch'||!caster||caster.dead||caster.acted||this.phase!==caster.side||
-        !MyGO.Inventory.magicAllowed(caster)||caster.status.silence||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
+        !MyGO.Inventory.magicAllowed(caster)||MyGO.Inventory.sealed(caster)||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
       const r=MyGO.Magic.rangeOf(s,caster),d=u=>Grid.manhattan(caster,u);
-      if(s.effect==='silence')return this.units.filter(u=>!u.dead&&Grid.hostile(u,caster)&&(caster.side!=='player'||this.isUnitVisible(u))&&u.learnedSpells.length&&d(u)>=r[0]&&d(u)<=r[1]&&!u.status.silence);
+      if(s.effect==='silence')return this.units.filter(u=>!u.dead&&Grid.hostile(u,caster)&&(caster.side!=='player'||this.isUnitVisible(u))&&u.learnedSpells.length&&d(u)>=r[0]&&d(u)<=r[1]&&!MyGO.Inventory.sealed(u));
       return this.living().filter(u=>!Grid.hostile(u,caster)&&u.id!==caster.id&&d(u)>0&&d(u)<=(s.effect==='warp'?1:r[1])&&
-        (['heal','fortify'].includes(s.effect)?u.hp<u.maxHp:s.effect==='restore'?['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','masterySealDef','masterySealRes'].some(k=>u.status[k]):
+        (['heal','fortify'].includes(s.effect)?u.hp<u.maxHp:s.effect==='restore'?['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','masterySealDef','masterySealRes','classMagicSeal'].some(k=>u.status[k]):
         s.effect==='rescue'?this.supportDestinations(caster,spellId,u).length>0:s.effect==='ward'?!(u.status.ward>=7):true));
     }
 
@@ -444,7 +456,7 @@
       const changes=[];
       for(const u of affected){
         if(['heal','fortify'].includes(s.effect)){const amount=Math.min(u.maxHp-u.hp,MyGO.Magic.healAmount(s,caster));u.hp+=amount;changes.push({id:u.id,amount});}
-        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','masterySealDef','masterySealRes'])delete u.status[k];
+        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','masterySealDef','masterySealRes','classMagicSeal'])delete u.status[k];
         if(s.effect==='ward')u.status.ward=7;
         if(s.effect==='silence'){u.status.silence=1;this.alertGroup(u);}
         if(['warp','rescue'].includes(s.effect))this.setUnitPosition(u.id,destination.x,destination.y);
@@ -460,7 +472,7 @@
 
     expireStatuses(side) {
       for(const u of this.living(side)){
-        for(const k of ['defDown','spdDown','moveDown','silence'])delete u.status[k];
+        for(const k of ['defDown','spdDown','moveDown','silence','classMagicSeal','classDance'])delete u.status[k];
         MyGO.Mastery?.endTurn(u);
         MyGO.Talents?.expireFrost(u);
         MyGO.Inventory.sync(u);
@@ -761,6 +773,7 @@
       unit.combatArtId=null;unit.talentAttacked=!!unit.talentAttacked||attacked;
       unit.talentSwapReady=false;
       unit.acted=true;
+      if(!attacked)delete unit.status.classRangerAvoid;
     }
 
     resetActed(side) {
@@ -976,6 +989,7 @@
       if (result.strikes) {
         const initiator=this.getUnit(result.attackerId);
         if(initiator?.side==='player'&&this.phase==='player'){initiator.talentAttacked=true;initiator.talentSwapReady=false;}
+        if(initiator){delete initiator.status.classRangerAvoid;delete initiator.status.classNoCounter;}
         const participants=[result.attackerId,result.defenderId].map(id=>this.getUnit(id)).filter(Boolean).map(u=>({...u}));
         for (const strike of result.strikes) {
           const a = this.getUnit(strike.attackerId), b = this.getUnit(strike.defenderId);
@@ -999,7 +1013,7 @@
         result.killed = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.defenderId);
         result.attackerKilled = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.attackerId);
         MyGO.Mastery?.applyEffects(this,result.masteryEffects);
-        if(initiator)initiator.combatArtId=null;
+        if(initiator){initiator.combatArtId=null;if(initiator.classId==='radiant_ranger'&&!initiator.dead)initiator.status.classRangerAvoid=1;}
         result.experience=this.awardCombatExperience(result.strikes,participants);
         result.hpAfterApply = this.getUnit(result.defenderId)?.hp;
         result.attackerHpAfterApply = this.getUnit(result.attackerId)?.hp;
@@ -1023,6 +1037,8 @@
         MyGO.Inventory.useEffects(attacker,defender,MyGO.Magic.get(result.resourceId),result.finalDamage,result.hit);
       }
       if(attacker&&result.masteryHealing)attacker.hp=Math.min(attacker.maxHp,attacker.hp+result.masteryHealing);
+      if(attacker&&result.classHealing)attacker.hp=Math.min(attacker.maxHp,attacker.hp+result.classHealing);
+      if(result.classMagicSeal&&result.hit)defender.status.classMagicSeal=1;
       const before = defender.hp;
       this.alertGroup(defender);
       defender.hp = Math.max(defender.hpFloor||0, before - result.finalDamage);

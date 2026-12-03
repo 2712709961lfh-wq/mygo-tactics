@@ -12,10 +12,10 @@ function legacy(g,id,xp,equipped=['hp5']){
   v.classMastery={version:1,starterVersion:1,xp:{myrmidon:17,[id]:xp},equipped};return {s,v,u};
 }
 
-test('三个阶段逐项匹配名单，最高级仍为原14种',()=>{
+test('三个阶段逐项匹配名单，最高级替换为十种原创职业',()=>{
   const expected={beginner:'剑客,士兵,战士,魔法师',intermediate:'佣兵,盗贼,土匪,弓箭手,拳斗士,术师,牧师,天翼兵',advanced:'勇者,剑圣,暗杀者,要塞,狙击手,综合格斗家,术士,主教'};
   for(const [tier,names] of Object.entries(expected))assert.equal(D.query(tier).map(j=>j.name).join(','),names);
-  assert.equal(D.query('master').map(j=>j.id).join(','),'falcon_knight,wyvern_lord,mortal_savant,great_knight,bow_knight,dark_knight,holy_knight,gremory,war_master,trickster,war_monk,war_cleric,dark_flier,valkyrie');
+  assert.equal(D.query('master').map(j=>j.id).join(','),'star_swordsman,spellblade_soul,saint_fighter,radiant_ranger,ghost_dancer,holy_skywing,black_skywing,archbishop,tyrant,emperor');
   assert.equal(D.query('base').map(j=>j.id).join(','),'commoner,noble');
 });
 test('删除职业不出现在转职、玩家成长与专精目录，持证也不能转职',()=>{
@@ -60,10 +60,10 @@ test('撤退旧角色迁移不复活，保留职业改名与已有进度',()=>{
   const h=new M.Game();h.restore(s);const u=h.getUnit('tomori');assert.equal(u.hp,0);assert(u.dead);assert(u.acted);
   const g=new M.Game(),soyo=g.getUnit('soyo');A.award(soyo,12);const j=new M.Game();j.restore(g.serialize());assert.equal(j.getUnit('soyo').className,'魔法师');assert.equal(A.progress(j.getUnit('soyo')).xp,12);
 });
-test('跨章导入旧职业清理失效奖励，保留有效职业资格与最高级技能',()=>{
-  const g=new M.Game(),u=g.getUnit('tomori');level(u,30);D.apply(u,'thief');D.apply(u,'trickster');A.award(u,150);
+test('跨章导入旧职业清理失效奖励，保留有效职业资格与技能',()=>{
+  const g=new M.Game(),u=g.getUnit('tomori');level(u,30);D.apply(u,'mercenary');A.award(u,100);
   const data=g.exportLoadout(),v=data.units.find(t=>t.id==='tomori');v.classState.id='warrior';v.classState.certified.push('warrior');v.classMastery.xp.warrior=150;
-  const h=new M.Game({stage:2,loadout:data}),p=h.getUnit('tomori');assert.equal(p.classId,'myrmidon');assert(p.certifiedClasses.includes('trickster'));assert(A.has(p,'duelists_blow'));assert.equal(p.classXp.trickster,150);assert(!('warrior' in p.classXp));assert.equal(p.hp,p.maxHp);
+  const h=new M.Game({stage:2,loadout:data}),p=h.getUnit('tomori');assert.equal(p.classId,'myrmidon');assert(p.certifiedClasses.includes('mercenary'));assert(A.has(p,'vantage'));assert.equal(p.classXp.mercenary,100);assert(!('warrior' in p.classXp));assert.equal(p.hp,p.maxHp);
 });
 test('旧飞行职业水上存档迁到最近空地，其他单位坐标和伤势保持',()=>{
   const g=new M.Game({stage:5}),{s,v}=legacy(g,'wyvern_rider',33);let water;

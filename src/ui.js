@@ -1403,7 +1403,7 @@
       const hp = new Map([[active.id,active.hp],[target.id,target.hp]]);
       const attempts = new Map([[active.id,0],[target.id,0]]);
       const drain = new Set([active,target]
-        .filter(unit => MyGO.Magic.get(unit.weapon.id)?.effect === 'drain')
+        .filter(unit => MyGO.Magic.get(unit.weapon.id)?.effect === 'drain'||unit.classId==='tyrant'&&unit.weapon.type==='axe')
         .map(unit => unit.id));
       const stepNames = { attack:'首击', counter:'反击', followup:'追击', combo:'连击', 'combat-art':'战技连击' };
       let stopped = false;
@@ -1411,7 +1411,7 @@
         const initiates = strike.attackerId === active.id;
         const stats = initiates ? preview : preview.counter;
         const receiver = units.get(strike.defenderId);
-        const conditional = !!strike.resourceConditional;
+        const conditional = !!(strike.resourceConditional||strike.classSealConditional);
         const omitted = stopped;
         let healed = 0;
         if (!omitted && !conditional) {
@@ -1433,7 +1433,7 @@
           '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
           (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] +
           (healed > 0 ? ' <span class="forecast-drain" title="吸取回复">＋' + healed + '</span>' : '') +
-          (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
+          (omitted?' <small>中止</small>':strike.classSealConditional?' <small>前击未命中时</small>':conditional?' <small>有条件</small>':'') +
           '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
       }).join('');
       const canSwitch = this.forecastWeapons(target).length > 1;
@@ -1771,6 +1771,8 @@
       for (const strike of applied.strikes.filter(s=>s.applied)) {
         const target = this.game.getUnit(strike.defenderId);
         if(strike.masteryProcs?.length)this.renderer.floatText(strike.masteryProcs.join(' · '),target.x,target.y-0.8,'#dfc992',11);
+        if(strike.classHealing){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('血斩 +'+strike.classHealing,actor.x,actor.y-0.5,'#bcebd7',11);}
+        if(strike.classMagicSeal){const target=this.game.getUnit(strike.defenderId);this.renderer.floatText('魔封',target.x,target.y,'#b399de',11);}
         if(strike.masteryHealing){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('生命吸收 +'+strike.masteryHealing,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.talentHealed){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('战斗爽 +'+strike.talentHealed,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.resourcePreserved){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('幸运女孩 · 未消耗次数',actor.x,actor.y-0.8,'#f5d7eb',10);}
@@ -1813,7 +1815,7 @@
           '<p class="modal-sub">新的力量已加入「已学魔法」，不占用背包格。</p>'+learned.map(({level,spell:s})=>{
             const range=MyGO.Magic.rangeOf(s,unit);
             return '<section class="mastery-unlock"><h3>Lv.'+level+' · '+esc(s.name)+'</h3><p>'+esc(MyGO.Magic.schoolName(s))+' · '+(s.support?'辅助魔法':'攻击魔法')+
-              ' · 每章 '+s.uses+' 次 · 射程 '+range.join('–')+'</p><p>'+(s.support?'':'威力 '+s.might+' · 命中 '+s.hit+' · 必杀 '+s.crit+'<br>')+esc(s.description)+'</p></section>';
+              ' · 每章 '+MyGO.Inventory.spellCap(unit,s)+' 次 · 射程 '+range.join('–')+'</p><p>'+(s.support?'':'威力 '+s.might+' · 命中 '+s.hit+' · 必杀 '+s.crit+'<br>')+esc(s.description)+'</p></section>';
           }).join('')+(!MyGO.Inventory.magicAllowed(unit)?'<p class="loadout-notice is-locked">当前职业不能施法，转为可使用魔法的职业后即可使用。</p>':'')+
           '<div class="modal-actions"><button class="modal-btn primary" data-confirm>记住这份力量</button></div>','growth-modal',false);
         this.confirmHandler=resolve;
@@ -2125,6 +2127,8 @@
         (s.haqiBonus?' · 哈气：必杀＋15':'')+
         (s.confident?' · 自信者光芒：武器威力×2':'')+
         (s.masteryProcs?.length?' · '+esc(s.masteryProcs.join(' / ')):'')+
+        (s.classHealing?' · 血斩回复 '+s.classHealing+' HP':'')+
+        (s.classMagicSeal?' · 黑魔之眼：魔封':'')+
         (s.masteryHealing?' · 生命吸收回复 '+s.masteryHealing+' HP':'')+
         (s.healed ? ' · 吸取回复 ' + s.healed : '') +
         (s.talentHealed ? ' · 战斗爽回复 ' + s.talentHealed + ' HP' : '') +

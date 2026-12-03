@@ -32,6 +32,17 @@
   function item(id){return specialItems.get(id)||E.get(id);}
   function make(id){if(!allowed.has(id))throw Error('该物品尚未开放配置');const e=item(id);return{id,uses:e.uses};}
   function magicAllowed(u){return !u.classId||!!M.Classes?.forUnit(u)?.magic;}
+  function spellCap(u,s){return M.Classes?.spellCap(u,s)??s.uses;}
+  function sealed(u){return !!(u.status?.silence||u.status?.classMagicSeal);}
+  // Keep usage debt when leaving a doubled-capacity class. Switching classes
+  // never refills charges or discards casts beyond the smaller normal cap.
+  function syncSpellCaps(u){
+    u._spellCaps=u._spellCaps||{};u.spellOverdraw=u.spellOverdraw||{};
+    for(const id of u.learnedSpells||[]){const s=Magic.get(id),cap=spellCap(u,s),old=u._spellCaps[id]??s.uses;
+      const spent=old-(u.spellUses[id]??old)+(u.spellOverdraw[id]||0);
+      u.spellUses[id]=Math.max(0,cap-spent);u.spellOverdraw[id]=Math.max(0,spent-cap);u._spellCaps[id]=cap;
+    }
+  }
   function canEquip(u,e){
     if(e?.kind!=='weapon')return e?.kind==='equipment';
     if(e.category==='gauntlet'&&(u.tags.includes('cavalry')||u.tags.includes('flying')))return false;
@@ -43,30 +54,31 @@
     u.mageTrained=true;
     const added=[];
     for(const row of rows)if(u.level>=row.level&&!u.learnedSpells.includes(row.id)){
-      u.learnedSpells.push(row.id);u.spellUses[row.id]=Magic.get(row.id).uses;added.push(row.id);
+      u.learnedSpells.push(row.id);u.spellUses[row.id]=spellCap(u,Magic.get(row.id));(u._spellCaps=u._spellCaps||{})[row.id]=u.spellUses[row.id];added.push(row.id);
     }
     return added;
   }
   function usable(u,w=u.weapon){
     if(!w||w.cannotAttack||w.support)return false;
     if(w.id==='mastery_unarmed')return !!M.Mastery?.canUnarmed(u);
-    if(w.kind==='spell')return magicAllowed(u)&&!(u.status?.silence)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
+    if(w.kind==='spell')return magicAllowed(u)&&!sealed(u)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
     if(!u.inventory)return true; // Pure combat fixtures may supply standalone weapons.
     return u.inventory.some(i=>i.id===w.id&&i.uses>0);
   }
   function options(u){return [...new Set([...u.inventory.filter(i=>i.uses>0&&canEquip(u,weapons[i.id])).map(i=>i.id),
-    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u)&&!Magic.get(id).support&&u.spellUses[id]>0&&!u.status?.silence)])];}
+    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u)&&!Magic.get(id).support&&u.spellUses[id]>0&&!sealed(u))])];}
   function weaponFor(u,id){
     const weapon=weapons[id]||unarmed;
     if(u.trainingSlime&&id==='training_sword')return {...weapon,name:'黏液撞击',might:2,hit:75,crit:0,weight:0};
     if(weapon.kind!=='spell')return weapon;
     const range=Magic.rangeOf(weapon,u);
-    return range.some((n,i)=>n!==weapon.range[i])?{...weapon,range}:weapon;
+    const uses=spellCap(u,weapon);return uses!==weapon.uses||range.some((n,i)=>n!==weapon.range[i])?{...weapon,range,uses}:weapon;
   }
   function withAttackWeapon(u,id){
     return {...u,weaponId:id,weapon:weaponFor(u,id),combatArtId:null};
   }
   function sync(u){
+    syncSpellCaps(u);
     const available=options(u);
     let id=u.equippedWeapon;
     if(!available.includes(id))id=available[0]||'unarmed';
@@ -97,11 +109,11 @@
     if(Magic.get(id)){if(!(u.spellUses[id]>0))throw Error('魔法次数不足');if(!preserved)u.spellUses[id]--;}
     else {const i=u.inventory.find(i=>i.id===id&&i.uses>0);if(!i)throw Error('武器耐久不足');if(!preserved)i.uses--;}
   }
-  function copy(u){return {...u,inventory:u.inventory?.map(i=>({...i})),learnedSpells:u.learnedSpells?.slice(),spellUses:{...u.spellUses},status:{...u.status},gear:{...u.gear}};}
+  function copy(u){return {...u,inventory:u.inventory?.map(i=>({...i})),learnedSpells:u.learnedSpells?.slice(),spellUses:{...u.spellUses},spellOverdraw:{...u.spellOverdraw},_spellCaps:{...u._spellCaps},status:{...u.status},gear:{...u.gear}};}
   function pack(u){return{inventory:u.inventory.map(i=>({...i})),equippedWeapon:u.equippedWeapon,equippedAccessory:u.equippedAccessory,
     classMastery:M.Mastery?.pack(u),stolenDrops:(u.stolenDrops||[]).slice(),
     classState:{version:1,id:u.classId,certified:(u.certifiedClasses||[u.classId]).filter(Boolean)},mageTrained:!!u.mageTrained,
-    spellLearningVersion,learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
+    spellLearningVersion,spellCapacityVersion:1,spellOverdraw:Object.fromEntries(Object.entries(u.spellOverdraw||{}).filter(([,n])=>n>0)),learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
   function validateBag(bag,max=5){
     if(!Array.isArray(bag)||bag.length>max)throw Error('背包格数无效');
     return bag.map(i=>{const e=i&&item(i.id);if(!e||!allowed.has(i.id))throw Error('存档包含未知物品');
@@ -117,6 +129,7 @@
     u.mageTrained=!!s.mageTrained||u.id==='soyo'||!!M.Classes?.forUnit(u)?.magic;
     if(s.spellLearningVersion!==undefined&&![1,2,spellLearningVersion].includes(s.spellLearningVersion))throw Error('存档魔法学习版本无效');
     const personal=u.side!=='enemy'&&Magic.personalLearning[u.id];
+    u._spellCaps={};u.spellOverdraw={};
     if(personal){u.learnedSpells=[];u.spellUses={};}
     learn(u);
     if(!Array.isArray(s.learnedSpells)||new Set(s.learnedSpells).size!==s.learnedSpells.length||s.learnedSpells.some(id=>!Magic.get(id)))throw Error('存档魔法无效');
@@ -136,16 +149,26 @@
       }
     }
     if(s.learnedSpells.some(id=>!u.learnedSpells.includes(id)&&!legacy.has(id)))throw Error('角色尚未学会该魔法');
-    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>Magic.get(id).uses))throw Error('存档魔法次数无效');}
-    for(const id of u.learnedSpells){const n=s.learnedSpells.includes(id)?s.spellUses?.[id]:undefined;u.spellUses[id]=refresh?Magic.get(id).uses:(n??Magic.get(id).uses);}
+    if(s.spellCapacityVersion!==undefined&&s.spellCapacityVersion!==1)throw Error('存档魔法上限版本无效');
+    const over=s.spellOverdraw??{};
+    if(!over||typeof over!=='object'||Array.isArray(over))throw Error('存档魔法消耗记录无效');
+    for(const [id,n] of Object.entries(over)){
+      const spell=Magic.get(id);if(!spell||!s.learnedSpells.includes(id)||!Number.isInteger(n)||n<0||n>spell.uses||n>0&&(s.spellUses?.[id]!==0||spellCap(u,spell)!==spell.uses))throw Error('存档魔法消耗记录无效');
+    }
+    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>(s.spellCapacityVersion===1?spellCap(u,Magic.get(id)):Magic.get(id).uses)))throw Error('存档魔法次数无效');}
+    for(const id of u.learnedSpells){const spell=Magic.get(id),cap=spellCap(u,spell),n=s.learnedSpells.includes(id)?s.spellUses?.[id]:undefined;
+      u.spellUses[id]=refresh?cap:(n??cap);u.spellOverdraw[id]=refresh?0:over[id]||0;u._spellCaps[id]=cap;
+    }
     u.equippedWeapon=s.equippedWeapon;u.equippedAccessory=s.equippedAccessory;
-    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
+    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes','classDance','classMagicSeal','classNoCounter','classRangerAvoid']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
     if(!refresh){
       const turns=s.status?.frostSpeedDown,fresh=s.status?.frostFresh;
       if((turns!==undefined&&![1,2].includes(turns))||(fresh!==undefined&&(fresh!==1||turns===undefined)))throw Error('存档冰霜剑气状态无效');
       if(turns!==undefined)u.status.frostSpeedDown=turns;
       if(fresh===1)u.status.frostFresh=1;
     }
+    if(u.classId!=='saint_fighter')delete u.status.classNoCounter;
+    if(u.classId!=='radiant_ranger')delete u.status.classRangerAvoid;
     M.Talents?.sync(u);
     sync(u);
   }
@@ -168,7 +191,7 @@
     const heal=s.effect==='drain'?drainHealing(a.hp,a.maxHp,b.hp,damage):0;
     a.hp+=heal;return heal;
   }
-  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,drainHealing,useEffects,learn,magicAllowed,canEquip};
+  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,drainHealing,useEffects,learn,magicAllowed,spellCap,sealed,canEquip};
 
   // Retain legacy product prices/limits for old saves and selling existing items.
   // The current campaign's buy shelves are selected below.

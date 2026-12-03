@@ -10,21 +10,21 @@ const expected = {tomori:'myrmidon',anon:'fighter',rana:'soldier',soyo:'monk',ta
 let count = 0;
 function test(name,fn) {fn(); count++; console.log('✓ '+name);}
 
-test('36条职业按新名单精简，最上级14种保持原样',()=>{
-  assert.equal(D.items.length,36); assert.equal(new Set(D.items.map(i=>i.id)).size,36);
-  for (const [tier,n] of Object.entries({base:2,beginner:4,intermediate:8,advanced:8,master:14}))
+test('32条职业采用十种原创最高级',()=>{
+  assert.equal(D.items.length,32); assert.equal(new Set(D.items.map(i=>i.id)).size,32);
+  for (const [tier,n] of Object.entries({base:2,beginner:4,intermediate:8,advanced:8,master:10}))
     assert.equal(D.query(tier).length,n,tier);
   assert.equal(D.query('beginner').map(i=>i.name).join(','),'剑客,士兵,战士,魔法师');
   assert.equal(D.get('archer').minLevel,10); assert.equal(D.get('pegasus_knight').minLevel,10);
   assert.equal(D.get('brawler').gender,null);
-  assert.equal(D.get('war_monk').gender,'男'); assert.equal(D.get('war_cleric').gender,'女');
-  for (const id of ['lord','enlightened_one','armored_lord','emperor','high_lord','great_lord','wyvern_master','barbarossa','death_knight'])
+  assert.equal(D.get('holy_skywing').gender,null); assert.equal(D.get('black_skywing').magic,true);
+  for (const id of ['lord','enlightened_one','armored_lord','high_lord','great_lord','wyvern_master','barbarossa','death_knight'])
     assert.equal(D.get(id),null,id);
   assert.equal(D.query('unique').length,0);assert.equal(D.query('dlc').length,0);
   assert.equal(D.tiers.length,5);
   for(const id of ['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop'])assert.equal(D.get(id),null,id);
   assert.equal(D.get('pegasus_knight').name,'天翼兵');assert.equal(D.get('swordmaster').name,'剑圣');
-  const dlc=D.items.filter(i=>i.dlc);assert.equal(dlc.length,5);
+  const dlc=D.items.filter(i=>i.dlc);assert.equal(dlc.length,0);
   assert(dlc.every(i=>i.tier==='master'&&i.minLevel===30));
   assert.equal(D.get('no-such-class'),null);
   assert.throws(()=>D.get('fighter').tags.push('cavalry'),{name:'TypeError'});
@@ -82,14 +82,14 @@ test('职业目录按角色标注当前职业，阶段筛选只显示所选阶�
   ui.selectedUnitId='anon';ui.loadoutTab='classes';ui.renderPoseDock=()=>{};
   ui.dom={formationDetail:{innerHTML:''}};
   ui.renderFormationDetail();let html=ui.dom.formationDetail.innerHTML;
-  assert.equal((html.match(/class="class-card/g)||[]).length,36);
+  assert.equal((html.match(/class="class-card/g)||[]).length,32);
   for (const text of ['职业目录','战士','Fighter','当前职业','弓箭手','无需技能等级考试']) assert(html.includes(text),text);
   ui.classTier='beginner';ui.renderFormationDetail();html=ui.dom.formationDetail.innerHTML;
   assert.equal((html.match(/class="class-card/g)||[]).length,4);
   assert(!html.includes('class="class-tier"><h4>高级'));assert(html.includes('value="beginner" selected'));
   ui.classTier='master';ui.renderFormationDetail();html=ui.dom.formationDetail.innerHTML;
-  assert.equal((html.match(/class="class-card/g)||[]).length,14);
-  for (const name of ['诈术师','战争僧侣','战争修女','暗天马骑士','瓦尔基里']) assert(html.includes(name));
+  assert.equal((html.match(/class="class-card/g)||[]).length,10);
+  for (const name of ['星之剑士','封魔剑魂','鬼舞者','黑天翼兵','大主教']) assert(html.includes(name));
   assert(!html.includes('value="unique"'));assert(!html.includes('value="dlc"'));assert(!html.includes('死神骑士'));
   ui.classTier='intermediate';ui.renderFormationDetail();html=ui.dom.formationDetail.innerHTML;
   assert(html.includes('天翼兵'));assert(!html.includes('舞者转职证'));assert(!html.includes('白鹭杯'));assert(!html.includes('data-reclass="cavalier"'));

@@ -99,12 +99,12 @@ test('已取得资格可免费回切，跨章和新存档保存职业移动武�
 test('保留性别与专用证件、前置资格；失败不消耗任何证件',()=>{
   const g=new M.Game(),u=g.getUnit('tomori');level(u,30);g.convoy.push(...['intermediate_seal','master_seal','dark_seal','abyssian_seal'].map(I.make));
   unchanged(g,()=>g.reclassUnit(u,'grappler'),/男性/);unchanged(g,()=>g.reclassUnit(u,'dark_bishop'),/不能转/);
-  unchanged(g,()=>g.reclassUnit(u,'dancer'),/不能转/);unchanged(g,()=>g.reclassUnit(u,'trickster'),/盗贼/);
-  g.reclassUnit(u,'thief');u.acted=false;g.reclassUnit(u,'trickster');assert.equal(u.classId,'trickster');assert(!g.convoy.some(i=>i.id==='abyssian_seal'));
+  unchanged(g,()=>g.reclassUnit(u,'dancer'),/不能转/);unchanged(g,()=>g.reclassUnit(u,'trickster'),/不能转/);
+  g.reclassUnit(u,'emperor');assert.equal(u.classId,'emperor');assert(!g.convoy.some(i=>i.id==='master_seal'));
 });
-test('天翼兵需中级证，DLC最上级仍需30级和地下证',()=>{
+test('天翼兵需中级证，原创最高级需30级和最高级证',()=>{
   const g=new M.Game(),u=g.getUnit('soyo');level(u,10);g.convoy.push(I.make('intermediate_seal'));g.reclassUnit(u,'pegasus_knight');assert.equal(u.move,6);
-  u.acted=false;g.convoy.push(I.make('abyssian_seal'));unchanged(g,()=>g.reclassUnit(u,'dark_flier'),/Lv.30/);level(u,30);g.reclassUnit(u,'dark_flier');assert(u.tags.includes('flying'));
+  u.acted=false;g.convoy.push(I.make('master_seal'));unchanged(g,()=>g.reclassUnit(u,'black_skywing'),/Lv.30/);level(u,30);g.reclassUnit(u,'black_skywing');assert(u.tags.includes('flying'));
 });
 test('升级按阈值逐步学习，初始只火焰圣疗，报告列出新魔法且满次数',()=>{
   const g=new M.Game(),u=g.getUnit('soyo');assert.equal(u.learnedSpells.join(','),'fire,heal');level(u,7);assert(!u.learnedSpells.includes('torch'));

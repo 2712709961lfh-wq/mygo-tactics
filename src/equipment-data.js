@@ -131,7 +131,7 @@
     ['beginner_seal','初级转职证','Beginner Seal','seal',1,500,'seal',0,'Lv.5 起取得初级职业资格，首次转职消耗 1 张。'],
     ['intermediate_seal','中级转职证','Intermediate Seal','seal',1,1000,'seal',0,'Lv.10 起取得中级职业资格，首次转职消耗 1 张。'],
     ['advanced_seal','高级转职证','Advanced Seal','seal',1,2000,'seal',0,'Lv.20 起取得高级职业资格，首次转职消耗 1 张。'],
-    ['master_seal','最上级转职证','Master Seal','seal',1,3000,'seal',0,'Lv.30 起取得最上级职业资格，首次转职消耗 1 张。'],
+    ['master_seal','最高级转职证','Master Seal','seal',1,3000,'seal',0,'Lv.30 起取得最上级职业资格，首次转职消耗 1 张。'],
     ['dark_seal','暗魔法转职证','Dark Seal','seal',1,2000,'seal',0,'用于暗术师与暗主教，保留性别及前置职业限制。'],
     ['abyssian_seal','地下转职证','Abyssian Exam Pass','seal',1,2000,'seal',0,'用于最上级 DLC 职业，Lv.30 起使用。'],
     ['dancer_seal','舞者转职证','Dancer Seal','seal',1,2000,'seal',0,'Lv.10 起取得舞者资格。本作设定。']

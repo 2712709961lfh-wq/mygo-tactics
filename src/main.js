@@ -26,7 +26,8 @@
     const growthDemo = params.get('growth-demo');
     const talentDemo = params.get('talent-demo');
     const masteryDemo = params.get('mastery-demo');
-    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo) {
+    const masterClassDemo = params.get('master-class-demo');
+    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo || masterClassDemo) {
       let saved = null;
       ui.saveManager = {
         save(game) { saved = { ok: true, snapshot: game.serialize(), savedAt: new Date().toISOString() };
@@ -51,7 +52,16 @@
         const entry = new global.MyGO.EntryScreen(ui);
         global.MYGO_ENTRY = entry;
         global.MyGO.entry = entry;
-        if (masteryDemo && global.MyGO.Mastery) {
+        if(masterClassDemo){
+          const M=global.MyGO,member=ui.game.getUnit('soyo'),job=M.Classes.get(masterClassDemo)||M.Classes.get('star_swordsman');
+          ui.chapterPlayed=true;
+          while(member.level<30)M.Growth.award(member,M.Growth.required(member.level));
+          M.Classes.apply(member,job.id);member.inventory=['iron_sword','iron_lance','iron_axe','iron_bow','iron_gauntlets'].map(M.Inventory.make);M.Inventory.sync(member);
+          Object.assign(member,{x:7,y:13,acted:false});Object.assign(ui.game.getUnit('tomori'),{x:8,y:13,hp:10,acted:true});
+          ui.game.convoy.push(...Array.from({length:10},()=>M.Inventory.make('master_seal')));
+          for(const unit of ui.game.units)ui.renderer.snapUnit(unit);
+          ui.updateAll();entry.open({force:true});entry.openFormation();entry.selectedUnitId=member.id;entry.loadoutTab='classes';entry.classTier='master';entry.renderFormationList();entry.renderFormationDetail();
+        } else if (masteryDemo && global.MyGO.Mastery) {
           // Disposable mastery fixture; the memory save manager isolates real progress.
           ui.chapterPlayed=true;
           const member=ui.game.getUnit('soyo'),target=ui.game.getUnit('tomori'),M=global.MyGO;

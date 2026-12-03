@@ -73,7 +73,8 @@
       const item=M.Inventory.item(slot.id);
       if(item.kind==='weapon')slot.uses=item.uses;
     }
-    for(const id of copy.learnedSpells)copy.spellUses[id]=M.Magic.get(id).uses;
+    for(const id of copy.learnedSpells)copy.spellUses[id]=M.Inventory.spellCap(copy,M.Magic.get(id));
+    copy.spellOverdraw={};copy._spellCaps=Object.fromEntries(copy.learnedSpells.map(id=>[id,M.Inventory.spellCap(copy,M.Magic.get(id))]));
     M.Inventory.sync(copy);
     return copy;
   }
@@ -81,7 +82,7 @@
   class TrainingGame extends M.Game {
     get masteryMultiplier(){return MASTERY_MULTIPLIER;}
 
-    constructor(campaign,ids,seed,snapshotVersion=SNAPSHOT_VERSION){
+    constructor(campaign,ids,seed,snapshotVersion=SNAPSHOT_VERSION,legacyClasses={}){
       if(!M.Shop.trainingUnlocked(campaign)||!campaign.retreat||campaign.phase==='defeat'||
         !Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2||!ids.every(id=>trainees(campaign).some(u=>u.id===id))) {
         throw Error('请选择两位可出战的同伴。');
@@ -96,13 +97,15 @@
       this.seed=seed;
       this.traineeIds=ids.slice();
       this.snapshotVersion=snapshotVersion;
+      this.legacyClasses={...legacyClasses};
       const setup=arena(this.rng,enemyCount);
       this.map=setup.map;
       Object.defineProperty(this.map,'units',{configurable:true,get:()=>this.units});
       const participants=ids.map(id=>campaign.getUnit(id));
       const slimes=setup.enemies.map((cell,index)=>{
         const group=index%2, hero=participants[group];
-        const stats=slimeStats(hero,this.rng);
+        const source=M.Classes.retired(legacyClasses[hero.id]);
+        const stats=slimeStats(source?{...hero,move:source.move}:hero,this.rng);
         const slime=M.createUnit({...stats,...cell,id:'training_slime_'+index,side:'enemy',
           name:'史莱姆 '+(index+1),shortName:'黏',className:'史莱姆',level:hero.level,hit:75,
           weapon:'training_sword',guardRadius:4,tags:['monster'],expClassBase:30});
@@ -159,7 +162,7 @@
     serialize(){
       const snapshot=this.campaign.serialize();
       if(this.settlement)return snapshot;
-      return {...snapshot,training:{version:this.snapshotVersion,seed:this.seed,ids:this.traineeIds.slice(),turn:this.turn,
+      return {...snapshot,training:{version:this.snapshotVersion,legacyClasses:{...this.legacyClasses},seed:this.seed,ids:this.traineeIds.slice(),turn:this.turn,
         rngState:this.rng.serialize(),units:this.units.map(unit=>({id:unit.id,x:unit.x,y:unit.y,hp:unit.hp,
           dead:unit.dead,acted:unit.acted,alerted:unit.alerted,talentSwapReady:!!unit.talentSwapReady,
           talentAttacked:!!unit.talentAttacked,talentAttackCount:unit.talentAttackCount||0,...M.Inventory.pack(unit)}))}};
@@ -170,20 +173,25 @@
       if(!enemyCount||!Number.isInteger(snapshot.turn)||snapshot.turn<1||
         !Number.isInteger(snapshot.rngState)||snapshot.rngState<1||snapshot.rngState>0xffffffff||
         !Array.isArray(snapshot.units)||snapshot.units.length!==enemyCount+2)throw Error('训练存档数据无效。');
-      const battle=new TrainingGame(campaign,snapshot.ids,snapshot.seed,snapshot.version);
+      const legacyClasses={...(snapshot.legacyClasses||{})};
+      for(const id of snapshot.ids||[]){const source=campaign.getUnit(id)?._retiredClassId;if(source)legacyClasses[id]=source;}
+      if(!snapshot.legacyClasses&&snapshot.legacyClasses!==undefined||Array.isArray(snapshot.legacyClasses)||Object.entries(legacyClasses).some(([id,source])=>!snapshot.ids.includes(id)||!M.Classes.retired(source)))throw Error('训练旧职业数据无效。');
+      const battle=new TrainingGame(campaign,snapshot.ids,snapshot.seed,snapshot.version,legacyClasses);
       const ids=new Set(), occupied=new Set();
       for(const state of snapshot.units){
         const unit=battle.getUnit(state?.id);
+        const migrating=unit?.side==='player'&&legacyClasses[unit.id]===state.classState?.id;
         if(!unit||ids.has(unit.id)||!Number.isInteger(state.x)||!Number.isInteger(state.y)||
           !M.Grid.inBounds(battle.map,state.x,state.y)||!Number.isFinite(M.Grid.movementCost(battle.map,unit,state.x,state.y))||
           !Number.isInteger(state.hp)||state.hp<0||typeof state.dead!=='boolean'||state.dead!==(state.hp===0)||
           typeof state.acted!=='boolean'||typeof state.alerted!=='boolean'||!Number.isSafeInteger(state.talentAttackCount)||state.talentAttackCount<0||
-          !Array.isArray(state.inventory)||state.classState?.id!==unit.classId)throw Error('训练单位存档无效。');
+          !Array.isArray(state.inventory)||state.classState?.id!==unit.classId&&!migrating)throw Error('训练单位存档无效。');
         ids.add(unit.id);
         const cell=M.Grid.key(state.x,state.y);
         if(!state.dead&&occupied.has(cell))throw Error('训练存档位置重叠。');
         if(!state.dead)occupied.add(cell);
-        M.Mastery.restore(unit,state.classMastery);
+        const retired=migrating?M.Classes.restore(unit,state.classState):[];
+        M.Mastery.restore(unit,state.classMastery,false,retired);
         M.Inventory.restore(unit,state,false);
         if(state.hp>unit.maxHp)throw Error('训练生命值无效。');
         Object.assign(unit,{x:state.x,y:state.y,hp:state.hp,dead:state.dead,acted:state.acted,alerted:state.alerted,

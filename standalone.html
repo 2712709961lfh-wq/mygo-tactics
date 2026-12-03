@@ -5966,7 +5966,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
             <span class="entry-logo">MYGO!!!!!</span>
             <span class="entry-game-title">迷途回声</span>
           </h1>
-          <p class="entry-version" data-game-version>游戏版本 · v5.34.2</p>
+          <p class="entry-version" data-game-version>游戏版本 · v5.35.0</p>
           <p class="entry-lead">被遗弃的声音，也有归来的路。</p>
           <div class="entry-mission-chip">
             <span class="entry-chip-label">MISSION 01</span>
@@ -6557,7 +6557,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     ['beginner_seal','初级转职证','Beginner Seal','seal',1,500,'seal',0,'Lv.5 起取得初级职业资格，首次转职消耗 1 张。'],
     ['intermediate_seal','中级转职证','Intermediate Seal','seal',1,1000,'seal',0,'Lv.10 起取得中级职业资格，首次转职消耗 1 张。'],
     ['advanced_seal','高级转职证','Advanced Seal','seal',1,2000,'seal',0,'Lv.20 起取得高级职业资格，首次转职消耗 1 张。'],
-    ['master_seal','最上级转职证','Master Seal','seal',1,3000,'seal',0,'Lv.30 起取得最上级职业资格，首次转职消耗 1 张。'],
+    ['master_seal','最高级转职证','Master Seal','seal',1,3000,'seal',0,'Lv.30 起取得最上级职业资格，首次转职消耗 1 张。'],
     ['dark_seal','暗魔法转职证','Dark Seal','seal',1,2000,'seal',0,'用于暗术师与暗主教，保留性别及前置职业限制。'],
     ['abyssian_seal','地下转职证','Abyssian Exam Pass','seal',1,2000,'seal',0,'用于最上级 DLC 职业，Lv.30 起使用。'],
     ['dancer_seal','舞者转职证','Dancer Seal','seal',1,2000,'seal',0,'Lv.10 起取得舞者资格。本作设定。']
@@ -6733,6 +6733,17 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   function item(id){return specialItems.get(id)||E.get(id);}
   function make(id){if(!allowed.has(id))throw Error('该物品尚未开放配置');const e=item(id);return{id,uses:e.uses};}
   function magicAllowed(u){return !u.classId||!!M.Classes?.forUnit(u)?.magic;}
+  function spellCap(u,s){return M.Classes?.spellCap(u,s)??s.uses;}
+  function sealed(u){return !!(u.status?.silence||u.status?.classMagicSeal);}
+  // Keep usage debt when leaving a doubled-capacity class. Switching classes
+  // never refills charges or discards casts beyond the smaller normal cap.
+  function syncSpellCaps(u){
+    u._spellCaps=u._spellCaps||{};u.spellOverdraw=u.spellOverdraw||{};
+    for(const id of u.learnedSpells||[]){const s=Magic.get(id),cap=spellCap(u,s),old=u._spellCaps[id]??s.uses;
+      const spent=old-(u.spellUses[id]??old)+(u.spellOverdraw[id]||0);
+      u.spellUses[id]=Math.max(0,cap-spent);u.spellOverdraw[id]=Math.max(0,spent-cap);u._spellCaps[id]=cap;
+    }
+  }
   function canEquip(u,e){
     if(e?.kind!=='weapon')return e?.kind==='equipment';
     if(e.category==='gauntlet'&&(u.tags.includes('cavalry')||u.tags.includes('flying')))return false;
@@ -6744,30 +6755,31 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     u.mageTrained=true;
     const added=[];
     for(const row of rows)if(u.level>=row.level&&!u.learnedSpells.includes(row.id)){
-      u.learnedSpells.push(row.id);u.spellUses[row.id]=Magic.get(row.id).uses;added.push(row.id);
+      u.learnedSpells.push(row.id);u.spellUses[row.id]=spellCap(u,Magic.get(row.id));(u._spellCaps=u._spellCaps||{})[row.id]=u.spellUses[row.id];added.push(row.id);
     }
     return added;
   }
   function usable(u,w=u.weapon){
     if(!w||w.cannotAttack||w.support)return false;
     if(w.id==='mastery_unarmed')return !!M.Mastery?.canUnarmed(u);
-    if(w.kind==='spell')return magicAllowed(u)&&!(u.status?.silence)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
+    if(w.kind==='spell')return magicAllowed(u)&&!sealed(u)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
     if(!u.inventory)return true; // Pure combat fixtures may supply standalone weapons.
     return u.inventory.some(i=>i.id===w.id&&i.uses>0);
   }
   function options(u){return [...new Set([...u.inventory.filter(i=>i.uses>0&&canEquip(u,weapons[i.id])).map(i=>i.id),
-    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u)&&!Magic.get(id).support&&u.spellUses[id]>0&&!u.status?.silence)])];}
+    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u)&&!Magic.get(id).support&&u.spellUses[id]>0&&!sealed(u))])];}
   function weaponFor(u,id){
     const weapon=weapons[id]||unarmed;
     if(u.trainingSlime&&id==='training_sword')return {...weapon,name:'黏液撞击',might:2,hit:75,crit:0,weight:0};
     if(weapon.kind!=='spell')return weapon;
     const range=Magic.rangeOf(weapon,u);
-    return range.some((n,i)=>n!==weapon.range[i])?{...weapon,range}:weapon;
+    const uses=spellCap(u,weapon);return uses!==weapon.uses||range.some((n,i)=>n!==weapon.range[i])?{...weapon,range,uses}:weapon;
   }
   function withAttackWeapon(u,id){
     return {...u,weaponId:id,weapon:weaponFor(u,id),combatArtId:null};
   }
   function sync(u){
+    syncSpellCaps(u);
     const available=options(u);
     let id=u.equippedWeapon;
     if(!available.includes(id))id=available[0]||'unarmed';
@@ -6798,11 +6810,11 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     if(Magic.get(id)){if(!(u.spellUses[id]>0))throw Error('魔法次数不足');if(!preserved)u.spellUses[id]--;}
     else {const i=u.inventory.find(i=>i.id===id&&i.uses>0);if(!i)throw Error('武器耐久不足');if(!preserved)i.uses--;}
   }
-  function copy(u){return {...u,inventory:u.inventory?.map(i=>({...i})),learnedSpells:u.learnedSpells?.slice(),spellUses:{...u.spellUses},status:{...u.status},gear:{...u.gear}};}
+  function copy(u){return {...u,inventory:u.inventory?.map(i=>({...i})),learnedSpells:u.learnedSpells?.slice(),spellUses:{...u.spellUses},spellOverdraw:{...u.spellOverdraw},_spellCaps:{...u._spellCaps},status:{...u.status},gear:{...u.gear}};}
   function pack(u){return{inventory:u.inventory.map(i=>({...i})),equippedWeapon:u.equippedWeapon,equippedAccessory:u.equippedAccessory,
     classMastery:M.Mastery?.pack(u),stolenDrops:(u.stolenDrops||[]).slice(),
     classState:{version:1,id:u.classId,certified:(u.certifiedClasses||[u.classId]).filter(Boolean)},mageTrained:!!u.mageTrained,
-    spellLearningVersion,learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
+    spellLearningVersion,spellCapacityVersion:1,spellOverdraw:Object.fromEntries(Object.entries(u.spellOverdraw||{}).filter(([,n])=>n>0)),learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
   function validateBag(bag,max=5){
     if(!Array.isArray(bag)||bag.length>max)throw Error('背包格数无效');
     return bag.map(i=>{const e=i&&item(i.id);if(!e||!allowed.has(i.id))throw Error('存档包含未知物品');
@@ -6818,6 +6830,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     u.mageTrained=!!s.mageTrained||u.id==='soyo'||!!M.Classes?.forUnit(u)?.magic;
     if(s.spellLearningVersion!==undefined&&![1,2,spellLearningVersion].includes(s.spellLearningVersion))throw Error('存档魔法学习版本无效');
     const personal=u.side!=='enemy'&&Magic.personalLearning[u.id];
+    u._spellCaps={};u.spellOverdraw={};
     if(personal){u.learnedSpells=[];u.spellUses={};}
     learn(u);
     if(!Array.isArray(s.learnedSpells)||new Set(s.learnedSpells).size!==s.learnedSpells.length||s.learnedSpells.some(id=>!Magic.get(id)))throw Error('存档魔法无效');
@@ -6837,16 +6850,26 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       }
     }
     if(s.learnedSpells.some(id=>!u.learnedSpells.includes(id)&&!legacy.has(id)))throw Error('角色尚未学会该魔法');
-    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>Magic.get(id).uses))throw Error('存档魔法次数无效');}
-    for(const id of u.learnedSpells){const n=s.learnedSpells.includes(id)?s.spellUses?.[id]:undefined;u.spellUses[id]=refresh?Magic.get(id).uses:(n??Magic.get(id).uses);}
+    if(s.spellCapacityVersion!==undefined&&s.spellCapacityVersion!==1)throw Error('存档魔法上限版本无效');
+    const over=s.spellOverdraw??{};
+    if(!over||typeof over!=='object'||Array.isArray(over))throw Error('存档魔法消耗记录无效');
+    for(const [id,n] of Object.entries(over)){
+      const spell=Magic.get(id);if(!spell||!s.learnedSpells.includes(id)||!Number.isInteger(n)||n<0||n>spell.uses||n>0&&(s.spellUses?.[id]!==0||spellCap(u,spell)!==spell.uses))throw Error('存档魔法消耗记录无效');
+    }
+    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>(s.spellCapacityVersion===1?spellCap(u,Magic.get(id)):Magic.get(id).uses)))throw Error('存档魔法次数无效');}
+    for(const id of u.learnedSpells){const spell=Magic.get(id),cap=spellCap(u,spell),n=s.learnedSpells.includes(id)?s.spellUses?.[id]:undefined;
+      u.spellUses[id]=refresh?cap:(n??cap);u.spellOverdraw[id]=refresh?0:over[id]||0;u._spellCaps[id]=cap;
+    }
     u.equippedWeapon=s.equippedWeapon;u.equippedAccessory=s.equippedAccessory;
-    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
+    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes','classDance','classMagicSeal','classNoCounter','classRangerAvoid']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
     if(!refresh){
       const turns=s.status?.frostSpeedDown,fresh=s.status?.frostFresh;
       if((turns!==undefined&&![1,2].includes(turns))||(fresh!==undefined&&(fresh!==1||turns===undefined)))throw Error('存档冰霜剑气状态无效');
       if(turns!==undefined)u.status.frostSpeedDown=turns;
       if(fresh===1)u.status.frostFresh=1;
     }
+    if(u.classId!=='saint_fighter')delete u.status.classNoCounter;
+    if(u.classId!=='radiant_ranger')delete u.status.classRangerAvoid;
     M.Talents?.sync(u);
     sync(u);
   }
@@ -6869,7 +6892,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const heal=s.effect==='drain'?drainHealing(a.hp,a.maxHp,b.hp,damage):0;
     a.hp+=heal;return heal;
   }
-  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,drainHealing,useEffects,learn,magicAllowed,canEquip};
+  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,drainHealing,useEffects,learn,magicAllowed,spellCap,sealed,canEquip};
 
   // Retain legacy product prices/limits for old saves and selling existing items.
   // The current campaign's buy shelves are selected below.
@@ -6921,7 +6944,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 /* ===== src/class-data.js ===== */
 /* Fire Emblem: Three Houses playable class catalogue.
  * Beginner/intermediate/advanced follow the custom roster as of v5.33.0.
- * Master classes are unchanged. Retired definitions only migrate old saves
+ * Master classes replaced with ten custom classes in v5.35.0. Retired definitions only migrate old saves
  * and preserve authored enemy templates; they cannot be certified.
  * Ordinary certification uses level + seal; special prerequisites remain.
  * Certified classes can be reused. See docs/CLASSES.md for reference boundaries.
@@ -6934,7 +6957,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     {id:'beginner', name:'初级', level:5},
     {id:'intermediate', name:'中级', level:10},
     {id:'advanced', name:'高级', level:20},
-    {id:'master', name:'最上级', level:30}
+    {id:'master', name:'最高级', level:30}
   ].map(Object.freeze));
   // id, Chinese label, English label, certification skills / unlock condition,
   // teaching specialties, base movement, magic availability, gender restriction.
@@ -6994,20 +7017,63 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       ['valkyrie','瓦尔基里','Valkyrie','理学 B、马术 B','理学、信仰、马术',6,true,'女']
     ]
   };
+  const oldMasterIds=rows.master.map(row=>row[0]);
+  const customMaster=[
+    ['star_swordsman','星之剑士','Star Swordsman','最高级转职证','剑',5,false],
+    ['spellblade_soul','封魔剑魂','Spellblade Soul','首次转职暂未开放','剑、理学、信仰',5,true],
+    ['saint_fighter','圣斗士','Saint Fighter','最高级转职证','格斗、斧',5,false],
+    ['radiant_ranger','神光游侠','Radiant Ranger','最高级转职证','剑、弓',5,false],
+    ['ghost_dancer','鬼舞者','Ghost Dancer','首次转职暂未开放','剑、弓',5,false],
+    ['holy_skywing','神圣天翼兵','Holy Skywing','最高级转职证','剑、枪、弓、飞行',7,false],
+    ['black_skywing','黑天翼兵','Black Skywing','最高级转职证','理学、信仰、飞行',7,true],
+    ['archbishop','大主教','Archbishop','最高级转职证','理学、信仰',5,true],
+    ['tyrant','暴君','Tyrant','首次转职暂未开放','斧',5,false],
+    ['emperor','皇帝','Emperor','最高级转职证','剑、枪',5,false]
+  ];
+  rows.master.push(...customMaster);
+  const lockedIds=new Set(['spellblade_soul','ghost_dancer','tyrant']);
+  const customIds=new Set(customMaster.map(row=>row[0]));
+  const classSkills={
+    star_swordsman:['星闪','装备剑时，命中与回避＋15。'],
+    spellblade_soul:['魔剑','使用剑攻击时，以目标有效守备与魔防中较低的一项计算伤害；攻击属性仍按武器类型决定。'],
+    saint_fighter:['舍身制敌','主动发动：消耗生命上限10%的HP（向上取整，至少保留1HP），接下来主动发起的一整场交战中敌人无法反击。'],
+    radiant_ranger:['神光步','主动攻击后回避＋15，持续到自己下一次行动；新的主动攻击可重新获得。'],
+    ghost_dancer:['跳舞','让相邻已行动的同伴再次行动，速度、技巧各＋5，持续至本次所属阶段结束；不能对另一名鬼舞者使用。'],
+    holy_skywing:['御风','有效速度比敌人高至少7时，对该敌人的命中＋20、回避＋10。'],
+    black_skywing:['黑魔之眼','黑魔法（不含暗魔法）每章使用上限翻倍；命中敌人后施加魔封，使其无法使用任何魔法，持续至目标下一次所属阶段结束。'],
+    archbishop:['神魔加护','白魔法每章使用上限翻倍；使用攻击型白魔法时必杀＋10。'],
+    tyrant:['血斩','装备斧时命中＋20；每次斧攻击命中后，回复实际造成HP损失的50%（向下取整）。'],
+    emperor:['后击毙命','作为防守方反击（包括防守追击）时，命中＋15、力量＋5。']
+  };
+  const growthCorrections={
+    star_swordsman:{maxHp:20,str:15,spd:15,dex:15,lck:10},
+    spellblade_soul:{maxHp:15,str:10,mag:10,spd:15,dex:15,res:5},
+    saint_fighter:{maxHp:25,str:20,spd:10,dex:10,def:5},
+    radiant_ranger:{maxHp:10,str:10,mag:5,spd:20,dex:15,lck:10},
+    ghost_dancer:{maxHp:10,str:10,mag:10,spd:20,dex:10,def:5,res:10},
+    holy_skywing:{maxHp:25,str:10,mag:10,spd:15,dex:10,def:5,res:10,lck:10},
+    black_skywing:{maxHp:10,mag:15,spd:15,dex:15,res:5,lck:10},
+    archbishop:{maxHp:10,mag:20,spd:5,dex:10,res:15,lck:5},
+    tyrant:{maxHp:25,str:25,dex:5,def:15},
+    emperor:{maxHp:40,str:10,def:15,res:10}
+  };
+  for(const r of Object.values(growthCorrections))Object.freeze(r);
   const dlc = new Set(['trickster','war_monk','war_cleric','dark_flier','valkyrie']);
   const cavalry = new Set(['cavalier','paladin','great_knight','bow_knight','dark_knight','holy_knight','valkyrie']);
-  const flying = new Set(['pegasus_knight','wyvern_rider','falcon_knight','wyvern_lord','dark_flier']);
+  const flying = new Set(['pegasus_knight','wyvern_rider','falcon_knight','wyvern_lord','dark_flier','holy_skywing','black_skywing']);
   const armored = new Set(['armored_knight','fortress_knight','great_knight']);
-  const sealFor=(id,tier)=>id==='dancer'?'dancer_seal':['dark_mage','dark_bishop'].includes(id)?'dark_seal':dlc.has(id)?'abyssian_seal':({beginner:'beginner_seal',intermediate:'intermediate_seal',advanced:'advanced_seal',master:'master_seal'}[tier]||null);
-  const sealNames={beginner_seal:'初级转职证',intermediate_seal:'中级转职证',advanced_seal:'高级转职证',master_seal:'最上级转职证',dark_seal:'暗魔法转职证',abyssian_seal:'地下转职证',dancer_seal:'舞者转职证'};
-  const retiredIds = new Set(['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop']);
+  const sealFor=(id,tier)=>lockedIds.has(id)?null:id==='dancer'?'dancer_seal':['dark_mage','dark_bishop'].includes(id)?'dark_seal':dlc.has(id)?'abyssian_seal':({beginner:'beginner_seal',intermediate:'intermediate_seal',advanced:'advanced_seal',master:'master_seal'}[tier]||null);
+  const sealNames={beginner_seal:'初级转职证',intermediate_seal:'中级转职证',advanced_seal:'高级转职证',master_seal:'最高级转职证',dark_seal:'暗魔法转职证',abyssian_seal:'地下转职证',dancer_seal:'舞者转职证'};
+  const retiredIds = new Set(['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop',...oldMasterIds]);
   // The complete old metadata is private: no retired class enters the UI,
   // reclass APIs, mastery catalogue or player growth tables.
   const definitions = tiers.flatMap(tier => rows[tier.id].map(row => Object.freeze({
     id:row[0], name:row[1], en:row[2], tier:tier.id, tierName:tier.name,
     minLevel:tier.level, referenceRequirements:row[3],
     seal:sealFor(row[0],tier.id), prerequisite:row[0]==='dark_bishop'?'dark_mage':row[0]==='trickster'?'thief':null,
-    requirements:row[0]==='dancer'?'舞者转职证':tier.id==='base'?'初始职业，无需转职证':'Lv.'+tier.level+' · '+sealNames[sealFor(row[0],tier.id)]+(row[0]==='dark_bishop'?' · 需暗术师资格':row[0]==='trickster'?' · 需盗贼资格':''),
+    firstCertificationLocked:lockedIds.has(row[0]),custom:customIds.has(row[0]),
+    skill:classSkills[row[0]]?Object.freeze({name:classSkills[row[0]][0],description:classSkills[row[0]][1]}):null,
+    requirements:lockedIds.has(row[0])?'Lv.30 · 首次转职暂未开放':row[0]==='dancer'?'舞者转职证':tier.id==='base'?'初始职业，无需转职证':'Lv.'+tier.level+' · '+sealNames[sealFor(row[0],tier.id)]+(row[0]==='dark_bishop'?' · 需暗术师资格':row[0]==='trickster'?' · 需盗贼资格':''),
     specialties:row[4], move:row[5],
     magic:row[6], gender:row[7] || null, dlc:dlc.has(row[0]),
     movement:flying.has(row[0])?'飞行':cavalry.has(row[0])?'骑乘':'步行',
@@ -7017,21 +7083,21 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   const items = Object.freeze(definitions.filter(item => !retiredIds.has(item.id)));
   const byId = new Map(items.map(item => [item.id, item]));
   const paths = Object.freeze({
-    tomori:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
-    anon:'战士 → 弓箭手 → 狙击手 → 弓骑士',
-    rana:'士兵 → 天翼兵 → 圣飞马骑士',
-    soyo:'魔法师 → 术师 / 牧师 → 术士 / 主教 → 格莫瑞',
-    taki:'战士 → 土匪 → 要塞 → 飞龙将领',
-    xueyue:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
-    subaru:'术师 → 术士 / 主教 → 格莫瑞'
+    tomori:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者 → 星之剑士',
+    anon:'战士 → 弓箭手 → 狙击手 → 神光游侠',
+    rana:'士兵 → 天翼兵 → 神圣天翼兵',
+    soyo:'魔法师 → 术师 / 牧师 → 术士 / 主教 → 大主教 / 黑天翼兵',
+    taki:'战士 → 土匪 → 要塞 → 圣斗士 / 皇帝',
+    xueyue:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者 → 星之剑士',
+    subaru:'术师 → 术士 / 主教 → 大主教 / 黑天翼兵'
   });
   function apply(u,id){
     const job=byId.get(id);if(!job)throw Error('未知职业');
-    u.combatArtId=null;u.classId=id;u.className=job.name;u.move=job.move;
+    u.combatArtId=null;if(u.status){delete u.status.classNoCounter;delete u.status.classRangerAvoid;}u.classId=id;u.className=job.name;u.move=job.move;
     u.tags=u.tags.filter(t=>!['armor','flying','cavalry'].includes(t)).concat(job.tags);
     const names={sword:'剑',lance:'枪',axe:'斧',bow:'弓',gauntlet:'格斗'};
     u.weaponTypes=Object.keys(names).filter(k=>job.specialties.split('、').includes(names[k]));
-    if(!u.weaponTypes.length)u.weaponTypes=['sword'];
+    if(!u.weaponTypes.length&&!job.custom)u.weaponTypes=['sword'];
     u.certifiedClasses=u.certifiedClasses||[];
     if(!u.certifiedClasses.includes(id))u.certifiedClasses.push(id);
     M.Inventory.learn(u);M.Inventory.sync(u);
@@ -7052,6 +7118,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     }
     if(!s.certified.includes(s.id))throw Error('存档职业资格缺失');
     const retired=s.certified.filter(id=>retiredIds.has(id));
+    u._retiredClassId=retiredIds.has(s.id)?s.id:null;
     const current=retiredIds.has(s.id)?u.classId:s.id;
     u.certifiedClasses=s.certified.filter(id=>!retiredIds.has(id));
     if(!u.certifiedClasses.includes(current))u.certifiedClasses.push(current);
@@ -7059,7 +7126,28 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     if(current!==u.classId||s.certified.length>1)apply(u,current);
     return retired;
   }
-  M.Classes = Object.freeze({tiers, items, paths,apply,restore,
+  function bonus(u,key,context={},foe){
+    let n=0;const job=u.classId,sword=u.weapon?.type==='sword',axe=u.weapon?.type==='axe';
+    if(job==='star_swordsman'&&sword&&['hit','avoid'].includes(key))n+=15;
+    if(job==='holy_skywing'&&['hit','avoid'].includes(key)&&foe&&M.Combat.speedOf(u)-M.Combat.speedOf(foe)>=7)n+=key==='hit'?20:key==='avoid'?10:0;
+    if(job==='tyrant'&&axe&&key==='hit')n+=20;
+    if(job==='emperor'&&context.initiatorId&&context.initiatorId!==u.id)n+=key==='hit'?15:key==='str'?5:0;
+    if(job==='archbishop'&&key==='crit'&&u.weapon?.kind==='spell'&&M.Magic.get(u.weapon.id)?.school==='faith'&&!u.weapon.support)n+=10;
+    if(job==='radiant_ranger'&&key==='avoid'&&u.status?.classRangerAvoid&&context.initiatorId!==u.id)n+=15;
+    if(u.status?.classDance&&['spd','dex'].includes(key))n+=5;
+    return n;
+  }
+  function spellCap(u,spell){const base=M.Magic.get(spell.id)?.uses??spell.uses;return base*((u.classId==='black_skywing'&&spell.school==='black'||u.classId==='archbishop'&&spell.school==='faith')?2:1);}
+  function strikeEffects(a,b,strike){
+    strike.classHealing=0;
+    if(!strike.hit)return;
+    if(a.classId==='black_skywing'&&b.hp>0){b.status.classMagicSeal=1;strike.classMagicSeal=true;}
+    if(a.classId==='tyrant'&&strike.weaponType==='axe'){
+      const actual=Math.min(Math.max(0,b.hp-(b.hpFloor||0)),strike.finalDamage);
+      strike.classHealing=Math.min(a.maxHp-a.hp,Math.floor(actual/2));a.hp+=strike.classHealing;
+    }
+  }
+  M.Classes = Object.freeze({bonus,spellCap,strikeEffects,growthCorrections:Object.freeze(growthCorrections),tiers, items, paths,apply,restore,
     get:id => byId.get(id) || null,
     retired:id => retiredIds.has(id) ? legacyById.get(id) : null,
     forUnit:u => byId.get(u.classId) || (u.side==='enemy' ? legacyById.get(u.classId) : null) || null,
@@ -7129,7 +7217,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     falcon_knight:['defiant_avoid'],wyvern_lord:['defiant_crit'],mortal_savant:['warding_blow'],great_knight:['defiant_def'],bow_knight:['defiant_spd'],dark_knight:['seal_resistance'],holy_knight:['defiant_res'],gremory:['defiant_mag'],war_master:['quick_riposte','war_masters_strike'],trickster:['duelists_blow','foul_play'],war_monk:['brawl_avoid','pneuma_gale'],war_cleric:['brawl_avoid','pneuma_gale'],dark_flier:['transmute'],valkyrie:['uncanny_blow']
   };
   for(const job of M.Classes.items){const required=job.id==='dancer'||job.dlc?150:({base:20,beginner:60,intermediate:100,advanced:150,master:200})[job.tier];
-    jobs[job.id]=Object.freeze({id:job.id,required,rewards:Object.freeze(rows[job.id].map(id=>abilities[id]||arts[id]))});}
+    jobs[job.id]=Object.freeze({id:job.id,required,rewards:Object.freeze((rows[job.id]||[]).map(id=>abilities[id]||arts[id]))});}
   Object.freeze(abilities);Object.freeze(arts);Object.freeze(jobs);
   function get(id){return jobs[id]||null;}
   function progress(u,id=u?.classId){const j=get(id);if(!j)return null;const xp=u.classXp?.[id]||0;return {...j,xp,mastered:xp>=j.required};}
@@ -7152,7 +7240,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     if(!s||s.version!==1||s.starterVersion!==undefined&&s.starterVersion!==1||!s.xp||typeof s.xp!=='object'||Array.isArray(s.xp)||!Array.isArray(s.equipped)||s.equipped.length>5||new Set(s.equipped).size!==s.equipped.length)throw Error('存档职业专精数据无效');
     const oldRewards=[];
     for(const [id,xp] of Object.entries(s.xp)){
-      const retired=M.Classes.retired(id),required=get(id)?.required||(id==='dancer'?150:retired?.tier==='intermediate'?100:retired?.tier==='advanced'?150:0);
+      const retired=M.Classes.retired(id),required=get(id)?.required||(id==='dancer'?150:retired?.tier==='intermediate'?100:retired?.tier==='advanced'?150:retired?.tier==='master'?(retired.dlc?150:200):0);
       if(!required||!(retired?retiredClasses:(u.certifiedClasses||[])).includes(id)||!Number.isInteger(xp)||xp<0||xp>required||u.side==='enemy'&&xp)throw Error('存档职业经验无效');
       if(retired&&xp===required)oldRewards.push(...rows[id]);
     }
@@ -7186,7 +7274,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     return {...(report||{unitId:u.id,name:u.name,gained:0,before:{level:u.level,exp:u.exp,required:M.Growth.required(u.level)},after:{level:u.level,exp:u.exp,required:M.Growth.required(u.level)},levels:[]}),mastery};
   }
   function bonus(u,key,context={},foe){
-    const initiates=context.initiatorId===u.id;let n=0;
+    const initiates=context.initiatorId===u.id;let n=M.Classes.bonus(u,key,context,foe);
     if(u.hp<u.maxHp/4){if(['str','mag','spd','def','res'].includes(key)&&has(u,'defiant_'+key))n+=8;if(key==='avoid'&&has(u,'defiant_avoid'))n+=30;if(key==='crit'&&has(u,'defiant_crit'))n+=50;}
     if(initiates){if(key==='str'&&has(u,'death_blow'))n+=6;if(key==='mag'&&has(u,'fiendish_blow'))n+=6;if(key==='def'&&has(u,'armored_blow'))n+=6;if(key==='res'&&has(u,'warding_blow'))n+=6;if(key==='as'&&has(u,'darting_blow'))n+=6;if(key==='avoid'&&has(u,'duelists_blow'))n+=20;if(key==='hit'&&has(u,'uncanny_blow'))n+=30;}
     if(key==='hit'&&has(u,'hit20'))n+=20;
@@ -7256,7 +7344,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   function actionReady(game,u){return !!u&&u.side==='player'&&!u.dead&&u.hp>0&&!u.escaped&&!u.acted&&game.phase==='player'&&!game.isOver()&&!game.maskRetreatPending;}
   function assistTargets(game,u,id){
     if(!actionReady(game,u))return [];
-    if(id==='dance'){if(u.classId!=='dancer')return [];return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&t.classId!=='dancer'&&t.acted&&M.Grid.manhattan(u,t)===1);}
+    if(id==='dance'){if(u.classId!=='ghost_dancer')return [];return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&t.classId!=='ghost_dancer'&&t.acted&&M.Grid.manhattan(u,t)===1);}
     if(id==='steal'){if(!has(u,'steal')||u.inventory.length>=5)return [];return game.living('enemy').filter(t=>game.isUnitVisible(t)&&M.Grid.manhattan(u,t)===1&&M.Combat.speedOf(u)>M.Combat.speedOf(t)&&stealable(t).length);}
     const a=arts[id];if(!a?.assist||artReason(u,id))return [];
     return game.living('player').filter(t=>t.id!==u.id&&!t.escaped&&M.Grid.manhattan(u,t)>=1&&M.Grid.manhattan(u,t)<=a.range&&assistMoves(game,u,t,id));
@@ -7265,7 +7353,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   function useAssist(game,u,t,id,itemIndex){
     if(!assistTargets(game,u,id).some(x=>x.id===t?.id))throw Error('战技目标无效或无法行动');
     let moves=[];
-    if(id==='dance'){t.acted=false;t.talentSwapReady=false;if(has(u,'special_dance'))t.status.masteryDance=1;}
+    if(id==='dance'){t.acted=false;t.talentSwapReady=false;t.status.classDance=1;}
     else if(id==='steal'){const i=t.inventory[itemIndex];if(!i||!stealable(t).includes(i))throw Error('该物品不可偷取');u.inventory.push(t.inventory.splice(itemIndex,1)[0]);if(t.drops?.includes(i.id)){t.drops=t.drops.filter(id=>id!==i.id);t.stolenDrops=[...(t.stolenDrops||[]),i.id];}M.Inventory.sync(t);}
     else {moves=assistMoves(game,u,t,id);for(const p of moves){const unit=game.getUnit(p.id);unit.x=p.x;unit.y=p.y;}game.refreshParkDiscovery();}
     game.markActed(u);u.combatArtId=null;M.Inventory.sync(u);
@@ -8827,7 +8915,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   <script>
 /* ===== src/growth-data.js ===== */
 /* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-03.
- * Class modifiers: Serenes Forest FE3H player growths, verified 2026-11-12.
+ * Class modifiers: FE3H retained classes + user-defined custom master growths (v5.35.0).
  * Eight supplied stats only; movement and charm are not rolled. */
 (function(global){
   'use strict';
@@ -9394,6 +9482,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   }
 };
   for(const p of Object.values(personal)){Object.freeze(p.rates);Object.freeze(p);}
+  for(const [id,r] of Object.entries(M.Classes.growthCorrections))classRates[id]=Object.fromEntries(['maxHp','str','mag','dex','spd','lck','def','res'].map(k=>[k,r[k]||0]));
   for(const id of Object.keys(classRates))if(!M.Classes.get(id))delete classRates[id];
   for(const rates of Object.values(classRates))Object.freeze(rates);
   M.GrowthData=Object.freeze({personal:Object.freeze(personal),classes:Object.freeze(classRates),
@@ -10021,7 +10110,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
   function counterReason(attacker, defender) {
     if (!defender || defender.dead || defender.hp <= 0) return '单位已被击倒';
-    if (!defender.weapon || !MyGO.Inventory.usable(defender)) return defender.status?.silence?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
+    if (!defender.weapon || !MyGO.Inventory.usable(defender)) return MyGO.Inventory.sealed(defender)?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
+    if (attacker.classId==='saint_fighter'&&attacker.status?.classNoCounter)return '舍身制敌：本场无法反击';
     if (defender.cannotCounter || attacker.preventsCounter || attacker.weapon.preventsCounter) return '反击被封锁';
     const distance = Grid.manhattan(attacker, defender);
     const range = defender.weapon.range;
@@ -10050,6 +10140,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     order.push(...follow);
     if(defenderFollow)order.push({attackerId:defender.id,defenderId:attacker.id,kind:'followup'});
     const remaining=u=>u.weapon.kind==='unarmed'?99:u.weapon.kind==='spell'?(u.spellUses?.[u.weapon.id]||0):u.inventory?u.inventory.filter(i=>i.id===u.weapon.id).reduce((n,i)=>n+i.uses,0):99;
+    if(attacker.classId==='black_skywing'&&defender.weapon.kind==='spell')for(const step of order)if(step.attackerId===defender.id)step.classSealConditional=true;
     const counts={};
     const executable=order.filter(step=>{
       const u=step.attackerId===attacker.id?attacker:defender;counts[u.id]=(counts[u.id]||0)+1;
@@ -10089,6 +10180,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const usingArt=art&&a.id===attacker.id;
       if(usingArt){strike.combatArtId=art.id;strike.resourceCost=artPaid?0:art.cost;if(artPaid)strike.resourceId=null;}
       MyGO.Mastery?.strikeEffects(a,b,strike,rng,usingArt?art:null);
+      MyGO.Classes.strikeEffects(a,b,strike);
       strike.resourcePreserved=!!(a.inventory&&MyGO.Talents?.preserveUse(a,a.weapon.kind,rng));
       if(a.inventory&&strike.resourceId)MyGO.Inventory.consume(a,a.weapon.id,strike.resourcePreserved,strike.resourceCost||1);
       if(usingArt)artPaid=true;
@@ -10145,7 +10237,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     // ③ 防守：物理吃守备和山地，魔法只吃魔防。
     const terrainDef = magic ? 0 : terrain.def;
-    const defense = magic&&aw.ignoreRes?0:defenseOf(defender,map,magic,context);
+    const swordSoul=attacker.classId==='spellblade_soul'&&aw.type==='sword';
+    const defense = swordSoul?Math.min(defenseOf(defender,map,false,context),defenseOf(defender,map,true,context)):magic&&aw.ignoreRes?0:defenseOf(defender,map,magic,context);
     const damageFactor=MyGO.Talents?.counterFactor(attacker,defender,context)||1;
     const baseDamage = Math.max(C.COMBAT.minDamage, attack - defense);
     const talentDamageBonus=MyGO.Talents?.damageBonus(attacker)||0;
@@ -10186,7 +10279,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       terrainAvoid: terrain.avoid,
       terrainDef,
       defense,
-      defenseName: magic ? '魔防' : '守备',
+      defenseName: swordSoul?'守备／魔防较低值':magic ? '魔防' : '守备',
       targetAvoid,
       damage,
       damageFactor,
@@ -10619,10 +10712,22 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     useMasteryAssist(unit,target,id,index){return MyGO.Mastery.useAssist(this,unit,target,id,index);}
 
+    classSkillReason(unit){
+      if(!unit||unit.classId!=='saint_fighter'||unit.side!=='player'||unit.dead||unit.hp<=0||unit.acted||unit.escaped||!this.isPlayerPhase()||this.isOver()||this.retreat)return '该角色现在无法发动职业技能';
+      if(unit.status.classNoCounter)return '已发动，等待下一次主动交战';
+      if(unit.hp<=Math.ceil(unit.maxHp*.1))return 'HP不足，发动后必须至少保留1HP';
+      return '';
+    }
+    activateClassSkill(unit){
+      const reason=this.classSkillReason(unit);if(reason)throw Error(reason);
+      const cost=Math.ceil(unit.maxHp*.1);unit.hp-=cost;unit.status.classNoCounter=1;return {cost};
+    }
+
     reclassReason(unit,id){
       const reason=this.reclassLockReason(unit),job=MyGO.Classes.get(id);if(reason)return reason;
       if(!unit.classId||!job)return '该角色不能转为此职业';
       if(job.id===unit.classId)return '当前已是该职业';
+      if(job.firstCertificationLocked&&!unit.certifiedClasses.includes(id))return '首次转职暂未开放';
       if(unit.level<job.minLevel)return '需要达到 Lv.'+job.minLevel;
       if(job.gender&&job.gender!==unit.gender)return job.gender+'性限定职业';
       if(job.prerequisite&&!unit.certifiedClasses.includes(job.prerequisite))return '需先取得'+MyGO.Classes.get(job.prerequisite).name+'资格';
@@ -10690,11 +10795,11 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     supportTargets(caster,spellId) {
       const s=MyGO.Magic.get(spellId);
       if(!s||!s.support||s.effect==='torch'||!caster||caster.dead||caster.acted||this.phase!==caster.side||
-        !MyGO.Inventory.magicAllowed(caster)||caster.status.silence||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
+        !MyGO.Inventory.magicAllowed(caster)||MyGO.Inventory.sealed(caster)||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
       const r=MyGO.Magic.rangeOf(s,caster),d=u=>Grid.manhattan(caster,u);
-      if(s.effect==='silence')return this.units.filter(u=>!u.dead&&Grid.hostile(u,caster)&&(caster.side!=='player'||this.isUnitVisible(u))&&u.learnedSpells.length&&d(u)>=r[0]&&d(u)<=r[1]&&!u.status.silence);
+      if(s.effect==='silence')return this.units.filter(u=>!u.dead&&Grid.hostile(u,caster)&&(caster.side!=='player'||this.isUnitVisible(u))&&u.learnedSpells.length&&d(u)>=r[0]&&d(u)<=r[1]&&!MyGO.Inventory.sealed(u));
       return this.living().filter(u=>!Grid.hostile(u,caster)&&u.id!==caster.id&&d(u)>0&&d(u)<=(s.effect==='warp'?1:r[1])&&
-        (['heal','fortify'].includes(s.effect)?u.hp<u.maxHp:s.effect==='restore'?['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','masterySealDef','masterySealRes'].some(k=>u.status[k]):
+        (['heal','fortify'].includes(s.effect)?u.hp<u.maxHp:s.effect==='restore'?['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','masterySealDef','masterySealRes','classMagicSeal'].some(k=>u.status[k]):
         s.effect==='rescue'?this.supportDestinations(caster,spellId,u).length>0:s.effect==='ward'?!(u.status.ward>=7):true));
     }
 
@@ -10722,7 +10827,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const changes=[];
       for(const u of affected){
         if(['heal','fortify'].includes(s.effect)){const amount=Math.min(u.maxHp-u.hp,MyGO.Magic.healAmount(s,caster));u.hp+=amount;changes.push({id:u.id,amount});}
-        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','masterySealDef','masterySealRes'])delete u.status[k];
+        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','masterySealDef','masterySealRes','classMagicSeal'])delete u.status[k];
         if(s.effect==='ward')u.status.ward=7;
         if(s.effect==='silence'){u.status.silence=1;this.alertGroup(u);}
         if(['warp','rescue'].includes(s.effect))this.setUnitPosition(u.id,destination.x,destination.y);
@@ -10738,7 +10843,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
 
     expireStatuses(side) {
       for(const u of this.living(side)){
-        for(const k of ['defDown','spdDown','moveDown','silence'])delete u.status[k];
+        for(const k of ['defDown','spdDown','moveDown','silence','classMagicSeal','classDance'])delete u.status[k];
         MyGO.Mastery?.endTurn(u);
         MyGO.Talents?.expireFrost(u);
         MyGO.Inventory.sync(u);
@@ -11039,6 +11144,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       unit.combatArtId=null;unit.talentAttacked=!!unit.talentAttacked||attacked;
       unit.talentSwapReady=false;
       unit.acted=true;
+      if(!attacked)delete unit.status.classRangerAvoid;
     }
 
     resetActed(side) {
@@ -11254,6 +11360,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       if (result.strikes) {
         const initiator=this.getUnit(result.attackerId);
         if(initiator?.side==='player'&&this.phase==='player'){initiator.talentAttacked=true;initiator.talentSwapReady=false;}
+        if(initiator){delete initiator.status.classRangerAvoid;delete initiator.status.classNoCounter;}
         const participants=[result.attackerId,result.defenderId].map(id=>this.getUnit(id)).filter(Boolean).map(u=>({...u}));
         for (const strike of result.strikes) {
           const a = this.getUnit(strike.attackerId), b = this.getUnit(strike.defenderId);
@@ -11277,7 +11384,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         result.killed = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.defenderId);
         result.attackerKilled = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.attackerId);
         MyGO.Mastery?.applyEffects(this,result.masteryEffects);
-        if(initiator)initiator.combatArtId=null;
+        if(initiator){initiator.combatArtId=null;if(initiator.classId==='radiant_ranger'&&!initiator.dead)initiator.status.classRangerAvoid=1;}
         result.experience=this.awardCombatExperience(result.strikes,participants);
         result.hpAfterApply = this.getUnit(result.defenderId)?.hp;
         result.attackerHpAfterApply = this.getUnit(result.attackerId)?.hp;
@@ -11301,6 +11408,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         MyGO.Inventory.useEffects(attacker,defender,MyGO.Magic.get(result.resourceId),result.finalDamage,result.hit);
       }
       if(attacker&&result.masteryHealing)attacker.hp=Math.min(attacker.maxHp,attacker.hp+result.masteryHealing);
+      if(attacker&&result.classHealing)attacker.hp=Math.min(attacker.maxHp,attacker.hp+result.classHealing);
+      if(result.classMagicSeal&&result.hit)defender.status.classMagicSeal=1;
       const before = defender.hp;
       this.alertGroup(defender);
       defender.hp = Math.max(defender.hpFloor||0, before - result.finalDamage);
@@ -11981,7 +12090,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const item=M.Inventory.item(slot.id);
       if(item.kind==='weapon')slot.uses=item.uses;
     }
-    for(const id of copy.learnedSpells)copy.spellUses[id]=M.Magic.get(id).uses;
+    for(const id of copy.learnedSpells)copy.spellUses[id]=M.Inventory.spellCap(copy,M.Magic.get(id));
+    copy.spellOverdraw={};copy._spellCaps=Object.fromEntries(copy.learnedSpells.map(id=>[id,M.Inventory.spellCap(copy,M.Magic.get(id))]));
     M.Inventory.sync(copy);
     return copy;
   }
@@ -11989,7 +12099,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   class TrainingGame extends M.Game {
     get masteryMultiplier(){return MASTERY_MULTIPLIER;}
 
-    constructor(campaign,ids,seed,snapshotVersion=SNAPSHOT_VERSION){
+    constructor(campaign,ids,seed,snapshotVersion=SNAPSHOT_VERSION,legacyClasses={}){
       if(!M.Shop.trainingUnlocked(campaign)||!campaign.retreat||campaign.phase==='defeat'||
         !Array.isArray(ids)||ids.length!==2||new Set(ids).size!==2||!ids.every(id=>trainees(campaign).some(u=>u.id===id))) {
         throw Error('请选择两位可出战的同伴。');
@@ -12004,13 +12114,15 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       this.seed=seed;
       this.traineeIds=ids.slice();
       this.snapshotVersion=snapshotVersion;
+      this.legacyClasses={...legacyClasses};
       const setup=arena(this.rng,enemyCount);
       this.map=setup.map;
       Object.defineProperty(this.map,'units',{configurable:true,get:()=>this.units});
       const participants=ids.map(id=>campaign.getUnit(id));
       const slimes=setup.enemies.map((cell,index)=>{
         const group=index%2, hero=participants[group];
-        const stats=slimeStats(hero,this.rng);
+        const source=M.Classes.retired(legacyClasses[hero.id]);
+        const stats=slimeStats(source?{...hero,move:source.move}:hero,this.rng);
         const slime=M.createUnit({...stats,...cell,id:'training_slime_'+index,side:'enemy',
           name:'史莱姆 '+(index+1),shortName:'黏',className:'史莱姆',level:hero.level,hit:75,
           weapon:'training_sword',guardRadius:4,tags:['monster'],expClassBase:30});
@@ -12067,7 +12179,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     serialize(){
       const snapshot=this.campaign.serialize();
       if(this.settlement)return snapshot;
-      return {...snapshot,training:{version:this.snapshotVersion,seed:this.seed,ids:this.traineeIds.slice(),turn:this.turn,
+      return {...snapshot,training:{version:this.snapshotVersion,legacyClasses:{...this.legacyClasses},seed:this.seed,ids:this.traineeIds.slice(),turn:this.turn,
         rngState:this.rng.serialize(),units:this.units.map(unit=>({id:unit.id,x:unit.x,y:unit.y,hp:unit.hp,
           dead:unit.dead,acted:unit.acted,alerted:unit.alerted,talentSwapReady:!!unit.talentSwapReady,
           talentAttacked:!!unit.talentAttacked,talentAttackCount:unit.talentAttackCount||0,...M.Inventory.pack(unit)}))}};
@@ -12078,20 +12190,25 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       if(!enemyCount||!Number.isInteger(snapshot.turn)||snapshot.turn<1||
         !Number.isInteger(snapshot.rngState)||snapshot.rngState<1||snapshot.rngState>0xffffffff||
         !Array.isArray(snapshot.units)||snapshot.units.length!==enemyCount+2)throw Error('训练存档数据无效。');
-      const battle=new TrainingGame(campaign,snapshot.ids,snapshot.seed,snapshot.version);
+      const legacyClasses={...(snapshot.legacyClasses||{})};
+      for(const id of snapshot.ids||[]){const source=campaign.getUnit(id)?._retiredClassId;if(source)legacyClasses[id]=source;}
+      if(!snapshot.legacyClasses&&snapshot.legacyClasses!==undefined||Array.isArray(snapshot.legacyClasses)||Object.entries(legacyClasses).some(([id,source])=>!snapshot.ids.includes(id)||!M.Classes.retired(source)))throw Error('训练旧职业数据无效。');
+      const battle=new TrainingGame(campaign,snapshot.ids,snapshot.seed,snapshot.version,legacyClasses);
       const ids=new Set(), occupied=new Set();
       for(const state of snapshot.units){
         const unit=battle.getUnit(state?.id);
+        const migrating=unit?.side==='player'&&legacyClasses[unit.id]===state.classState?.id;
         if(!unit||ids.has(unit.id)||!Number.isInteger(state.x)||!Number.isInteger(state.y)||
           !M.Grid.inBounds(battle.map,state.x,state.y)||!Number.isFinite(M.Grid.movementCost(battle.map,unit,state.x,state.y))||
           !Number.isInteger(state.hp)||state.hp<0||typeof state.dead!=='boolean'||state.dead!==(state.hp===0)||
           typeof state.acted!=='boolean'||typeof state.alerted!=='boolean'||!Number.isSafeInteger(state.talentAttackCount)||state.talentAttackCount<0||
-          !Array.isArray(state.inventory)||state.classState?.id!==unit.classId)throw Error('训练单位存档无效。');
+          !Array.isArray(state.inventory)||state.classState?.id!==unit.classId&&!migrating)throw Error('训练单位存档无效。');
         ids.add(unit.id);
         const cell=M.Grid.key(state.x,state.y);
         if(!state.dead&&occupied.has(cell))throw Error('训练存档位置重叠。');
         if(!state.dead)occupied.add(cell);
-        M.Mastery.restore(unit,state.classMastery);
+        const retired=migrating?M.Classes.restore(unit,state.classState):[];
+        M.Mastery.restore(unit,state.classMastery,false,retired);
         M.Inventory.restore(unit,state,false);
         if(state.hp>unit.maxHp)throw Error('训练生命值无效。');
         Object.assign(unit,{x:state.x,y:state.y,hp:state.hp,dead:state.dead,acted:state.acted,alerted:state.alerted,
@@ -20950,7 +21067,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       const hp = new Map([[active.id,active.hp],[target.id,target.hp]]);
       const attempts = new Map([[active.id,0],[target.id,0]]);
       const drain = new Set([active,target]
-        .filter(unit => MyGO.Magic.get(unit.weapon.id)?.effect === 'drain')
+        .filter(unit => MyGO.Magic.get(unit.weapon.id)?.effect === 'drain'||unit.classId==='tyrant'&&unit.weapon.type==='axe')
         .map(unit => unit.id));
       const stepNames = { attack:'首击', counter:'反击', followup:'追击', combo:'连击', 'combat-art':'战技连击' };
       let stopped = false;
@@ -20958,7 +21075,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         const initiates = strike.attackerId === active.id;
         const stats = initiates ? preview : preview.counter;
         const receiver = units.get(strike.defenderId);
-        const conditional = !!strike.resourceConditional;
+        const conditional = !!(strike.resourceConditional||strike.classSealConditional);
         const omitted = stopped;
         let healed = 0;
         if (!omitted && !conditional) {
@@ -20980,7 +21097,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
           (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] +
           (healed > 0 ? ' <span class="forecast-drain" title="吸取回复">＋' + healed + '</span>' : '') +
-          (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
+          (omitted?' <small>中止</small>':strike.classSealConditional?' <small>前击未命中时</small>':conditional?' <small>有条件</small>':'') +
           '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
       }).join('');
       const canSwitch = this.forecastWeapons(target).length > 1;
@@ -21318,6 +21435,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       for (const strike of applied.strikes.filter(s=>s.applied)) {
         const target = this.game.getUnit(strike.defenderId);
         if(strike.masteryProcs?.length)this.renderer.floatText(strike.masteryProcs.join(' · '),target.x,target.y-0.8,'#dfc992',11);
+        if(strike.classHealing){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('血斩 +'+strike.classHealing,actor.x,actor.y-0.5,'#bcebd7',11);}
+        if(strike.classMagicSeal){const target=this.game.getUnit(strike.defenderId);this.renderer.floatText('魔封',target.x,target.y,'#b399de',11);}
         if(strike.masteryHealing){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('生命吸收 +'+strike.masteryHealing,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.talentHealed){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('战斗爽 +'+strike.talentHealed,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.resourcePreserved){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('幸运女孩 · 未消耗次数',actor.x,actor.y-0.8,'#f5d7eb',10);}
@@ -21360,7 +21479,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
           '<p class="modal-sub">新的力量已加入「已学魔法」，不占用背包格。</p>'+learned.map(({level,spell:s})=>{
             const range=MyGO.Magic.rangeOf(s,unit);
             return '<section class="mastery-unlock"><h3>Lv.'+level+' · '+esc(s.name)+'</h3><p>'+esc(MyGO.Magic.schoolName(s))+' · '+(s.support?'辅助魔法':'攻击魔法')+
-              ' · 每章 '+s.uses+' 次 · 射程 '+range.join('–')+'</p><p>'+(s.support?'':'威力 '+s.might+' · 命中 '+s.hit+' · 必杀 '+s.crit+'<br>')+esc(s.description)+'</p></section>';
+              ' · 每章 '+MyGO.Inventory.spellCap(unit,s)+' 次 · 射程 '+range.join('–')+'</p><p>'+(s.support?'':'威力 '+s.might+' · 命中 '+s.hit+' · 必杀 '+s.crit+'<br>')+esc(s.description)+'</p></section>';
           }).join('')+(!MyGO.Inventory.magicAllowed(unit)?'<p class="loadout-notice is-locked">当前职业不能施法，转为可使用魔法的职业后即可使用。</p>':'')+
           '<div class="modal-actions"><button class="modal-btn primary" data-confirm>记住这份力量</button></div>','growth-modal',false);
         this.confirmHandler=resolve;
@@ -21672,6 +21791,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         (s.haqiBonus?' · 哈气：必杀＋15':'')+
         (s.confident?' · 自信者光芒：武器威力×2':'')+
         (s.masteryProcs?.length?' · '+esc(s.masteryProcs.join(' / ')):'')+
+        (s.classHealing?' · 血斩回复 '+s.classHealing+' HP':'')+
+        (s.classMagicSeal?' · 黑魔之眼：魔封':'')+
         (s.masteryHealing?' · 生命吸收回复 '+s.masteryHealing+' HP':'')+
         (s.healed ? ' · 吸取回复 ' + s.healed : '') +
         (s.talentHealed ? ' · 战斗爽回复 ' + s.talentHealed + ' HP' : '') +
@@ -23621,14 +23742,14 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   }
   function classSummary(u){
     const job=M.Classes.get(u.classId);if(!job)return '';
-    return (M.MasteryUI?.bar(u)||'')+'<aside class="class-current"><span>当前职业 · '+esc(job.tierName)+'</span><strong>'+esc(job.name)+' <small>'+esc(job.en)+'</small></strong><p>擅长 '+esc(job.specialties)+' · '+esc(job.movement)+' · 移动 '+u.move+' 格</p><p class="class-path">培养方向：'+esc(M.Classes.paths[u.id]||'按擅长技能选择后续职业')+'</p></aside>';
+    return (M.MasteryUI?.bar(u)||'')+'<aside class="class-current"><span>当前职业 · '+esc(job.tierName)+'</span><strong>'+esc(job.name)+' <small>'+esc(job.en)+'</small></strong><p>擅长 '+esc(job.specialties)+' · '+esc(job.movement)+' · 移动 '+u.move+' 格</p><p class="class-path">培养方向：'+esc(M.Classes.paths[u.id]||'按擅长技能选择后续职业')+'</p>'+(job.skill?'<p><b>职业固有 · '+esc(job.skill.name)+'</b><br>'+esc(job.skill.description)+'</p>':'')+'</aside>';
   }
   function classCatalogue(u,tier,game,lock){
-    return classSummary(u)+'<div class="loadout-section-title"><strong>风花雪月 · '+M.Classes.items.length+' 种职业</strong><select aria-label="职业阶段筛选" data-class-tier><option value="all"'+(tier==='all'?' selected':'')+'>全部阶段</option>'+M.Classes.tiers.map(t=>'<option value="'+t.id+'"'+(tier===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
-      '<p class="loadout-footnote">初级 Lv.5 → 中级 Lv.10 → 高级 Lv.20 → 最上级 Lv.30。普通职业达到等级并使用对应转职证即可取得资格，无需技能等级考试。拳斗士不限性别，其他职业保留原有性别、专用证件及前置职业限制。首次转职消耗证件；已取得资格可免费切换。战斗中转职结束本次行动；撤退同伴也可转职，仍保持撤退与原有 HP。</p>'+
+    return classSummary(u)+'<div class="loadout-section-title"><strong>职业目录 · '+M.Classes.items.length+' 种职业</strong><select aria-label="职业阶段筛选" data-class-tier><option value="all"'+(tier==='all'?' selected':'')+'>全部阶段</option>'+M.Classes.tiers.map(t=>'<option value="'+t.id+'"'+(tier===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
+      '<p class="loadout-footnote">初级 Lv.5 → 中级 Lv.10 → 高级 Lv.20 → 最高级 Lv.30。最高级采用原创职业；暴君、鬼舞者、封魔剑魂暂不开放首次转职。普通职业达到等级并使用对应转职证即可取得资格，无需技能等级考试。拳斗士不限性别，其他职业保留原有性别、专用证件及前置职业限制。首次转职消耗证件；已取得资格可免费切换。战斗中转职结束本次行动；撤退同伴也可转职，仍保持撤退与原有 HP。</p>'+
       M.Classes.tiers.filter(t=>tier==='all'||t.id===tier).map(t=>'<section class="class-tier"><h4>'+esc(t.name)+' <small>'+M.Classes.query(t.id).length+' 种 · Lv.'+t.level+' 起</small></h4><div class="class-grid">'+M.Classes.query(t.id).map(job=>{
         const reason=lock||game.reclassReason(u,job.id),certified=(u.certifiedClasses||[]).includes(job.id);
-        return '<article class="class-card'+(job.id===u.classId?' is-current':'')+'"><div><strong>'+esc(job.name)+'</strong>'+(job.id===u.classId?'<span class="class-badge">当前职业</span>':'')+'</div><small>'+esc(job.en)+'</small><p>擅长 '+esc(job.specialties)+'</p><p>'+esc(job.requirements)+'</p><footer>移动 '+job.move+' · '+(job.magic?'可使用魔法':'不可使用魔法')+(job.gender?' · '+job.gender+'性限定':'')+(job.dlc?' · DLC':'')+'</footer>'+(M.MasteryUI?.rewards(u,job.id)||'')+'<button type="button" data-reclass="'+job.id+'"'+(reason?' disabled':'')+' title="'+esc(reason||'战斗中转职会结束行动')+'">'+esc(reason||(certified?'切换职业 · 已取得资格':'使用转职证'))+'</button></article>';
+        return '<article class="class-card'+(job.id===u.classId?' is-current':'')+'"><div><strong>'+esc(job.name)+'</strong>'+(job.id===u.classId?'<span class="class-badge">当前职业</span>':'')+'</div><small>'+esc(job.en)+'</small><p>擅长 '+esc(job.specialties)+'</p><p>'+esc(job.requirements)+'</p><footer>移动 '+job.move+' · '+(job.magic?'可使用魔法':'不可使用魔法')+(job.gender?' · '+job.gender+'性限定':'')+(job.dlc?' · DLC':'')+'</footer>'+(job.skill?'<p><b>职业固有 · '+esc(job.skill.name)+'</b><br>'+esc(job.skill.description)+'</p>':'')+(M.MasteryUI?.rewards(u,job.id)||'')+'<button type="button" data-reclass="'+job.id+'"'+(reason?' disabled':'')+' title="'+esc(reason||'战斗中转职会结束行动')+'">'+esc(reason||(certified?'切换职业 · 已取得资格':'使用转职证'))+'</button></article>';
       }).join('')+'</div></section>').join('')+
       '<p class="loadout-footnote">转职后移动、移动类型、武器类别、魔法使用与职业成长率立即生效，已学魔法记录保留。专精经验与奖励在职业目录和「职业专精」页查看；满条自动习得，转职保留进度。</p>';
   }
@@ -23692,7 +23813,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       body=(!I.magicAllowed(u)?'<p class="loadout-notice is-locked">当前职业不能使用魔法；已学记录保留，转为魔法职业后可继续施放。</p>':'')+'<div class="loadout-section-title"><strong>已学魔法 <small>'+u.learnedSpells.length+' 种</small></strong><span>不占背包 · 每次出手消耗 1 次 · 下一章恢复</span></div><div class="spell-list">'+
         (u.learnedSpells.length?u.learnedSpells.map(id=>{
           const s=Magic.get(id),selected=u.equippedWeapon===id;
-          return '<article class="spell-card'+(selected?' is-equipped':'')+'"><span class="bag-icon">'+icon(s)+'</span><div class="bag-copy"><strong>'+esc(s.name)+' <small>'+esc(s.en)+'</small></strong><small>'+Magic.schoolName(s)+' · '+s.rank+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></div><div class="spell-charge"><b>'+u.spellUses[id]+'<small>/'+s.uses+'</small></b>'+(s.support?'<small>战斗中使用辅助魔法</small>':'<button type="button" data-spell-equip="'+id+'"'+(dis||(!I.magicAllowed(u)||!u.spellUses[id]?' disabled':''))+'>'+(selected?'当前攻击':'设为攻击')+'</button>')+'</div></article>';
+          return '<article class="spell-card'+(selected?' is-equipped':'')+'"><span class="bag-icon">'+icon(s)+'</span><div class="bag-copy"><strong>'+esc(s.name)+' <small>'+esc(s.en)+'</small></strong><small>'+Magic.schoolName(s)+' · '+s.rank+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></div><div class="spell-charge"><b>'+u.spellUses[id]+'<small>/'+I.spellCap(u,s)+'</small></b>'+(s.support?'<small>战斗中使用辅助魔法</small>':'<button type="button" data-spell-equip="'+id+'"'+(dis||(!I.magicAllowed(u)||!u.spellUses[id]?' disabled':''))+'>'+(selected?'当前攻击':'设为攻击')+'</button>')+'</div></article>';
         }).join(''):'<p class="loadout-empty">该角色目前未学会魔法。法师的魔法记录在这里，无需领取魔法书。</p>')+'</div>'+
         '<div class="loadout-section-title"><strong>等级学法术</strong><span>'+(Magic.learningFor(u).length?'角色专属学习表；按等级自动习得':'暂未开放魔法学习')+'；等级安排为本作设定</span></div><div class="spell-reference">'+(Magic.learningFor(u).length?Magic.learningFor(u).map(row=>'<article><strong>Lv.'+row.level+' · '+esc(Magic.get(row.id).name)+'</strong><p>'+(u.learnedSpells.includes(row.id)?'已习得':'达到等级后自动习得')+'</p></article>').join(''):'<p>该角色暂时不可学习任何魔法；转为魔法职业也不会自动习得。</p>')+'</div><details class="spell-codex"><summary>风花雪月魔法图鉴 · 36 种可学习魔法</summary><p class="loadout-footnote">数值来自 Serenes Forest。下表为参考图鉴；各角色只可使用已学魔法，当前职业须允许魔法。</p>'+['black','dark','faith'].map(school=>'<h4>'+Magic.schoolName({school})+'</h4><div class="spell-reference">'+Magic.items.filter(s=>s.school===school).map(s=>'<article><strong>'+esc(s.name)+' <small>'+s.rank+' · '+s.uses+'次</small></strong><small>'+esc(s.en)+' · '+esc(stats(s,u))+'</small><p>'+esc(s.description)+'</p></article>').join('')+'</div>').join('')+'</details>';
     }
@@ -23704,6 +23825,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   const baseUnitInfo=UP.renderUnitInfo;
   UP.renderUnitInfo=function(u){baseUnitInfo.call(this,u);if(!u)return;
     const growth=this.dom.infoBody.querySelector('.unit-growth');
+    const classSkill=M.Classes.get(u.classId)?.skill;if(growth&&classSkill)growth.insertAdjacentHTML('beforeend','<aside class="class-current"><strong>职业固有 · '+esc(classSkill.name)+'</strong><p>'+esc(classSkill.description)+'</p></aside>');
     if(growth&&M.Talents)growth.insertAdjacentHTML('beforeend',talentSummary(u));
     const guard=M.Talents?.guardBonus(u,this.game.map)||0;
     if(M.Talents?.defBonus(u))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">守备＋3 · 命中＋10</span>');
@@ -23711,7 +23833,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const line=this.dom.infoBody.querySelector('.weapon-line');
     if(line&&!u.weapon.cannotAttack)line.append(' · '+(u.weapon.kind==='unarmed'?'无耐久消耗':u.weapon.kind==='spell'?'剩余 '+u.spellUses[u.weaponId]+'/'+u.weapon.uses+' 次':'耐久 '+(u.inventory.find(i=>i.id===u.weaponId&&i.uses>0)?.uses||0)+'/'+u.weapon.uses));
     if(u.id==='nina'&&M.Talents?.active(u,3))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">拳拳到肉 · 下次拳套／空手伤害＋'+(u.talentAttackCount||0)+'</span>');
-    const labels={masteryDance:'特殊舞蹈 · 技巧／速度／幸运＋4',masteryTransmute:'魔力转换 · 七项属性＋3',masterySealDef:'防守封锁 · 守备−6',masterySealRes:'魔防封锁 · 魔防−6',defDown:'守备−5',spdDown:'速度−5',moveDown:'移动−5',talentResDown:'魔力打击 · 魔防／守备−5',frostSpeedDown:'冰霜剑气 · 速度−6',silence:'沉默',ward:'魔防支援',poison:'中毒'};
+    const labels={classDance:'鬼舞 · 速度／技巧＋5',classMagicSeal:'魔封 · 无法使用魔法',classNoCounter:'舍身制敌 · 下次主动交战无法反击',classRangerAvoid:'神光步 · 回避＋15',masteryDance:'特殊舞蹈 · 技巧／速度／幸运＋4',masteryTransmute:'魔力转换 · 七项属性＋3',masterySealDef:'防守封锁 · 守备−6',masterySealRes:'魔防封锁 · 魔防−6',defDown:'守备−5',spdDown:'速度−5',moveDown:'移动−5',talentResDown:'魔力打击 · 魔防／守备−5',frostSpeedDown:'冰霜剑气 · 速度−6',silence:'沉默',ward:'魔防支援',poison:'中毒'};
     for(const [id,n] of Object.entries(u.status))if(n&&id!=='frostFresh'&&!(M.Talents?.immune(u)&&['defDown','spdDown','moveDown','talentResDown','frostSpeedDown','masterySealDef','masterySealRes'].includes(id)))this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">'+esc(labels[id]||id)+(id==='ward'?'＋'+n:id==='frostSpeedDown'?' · 剩余'+n+'回合':'')+'</span>');
     if(u.equippedAccessory)this.dom.infoTags.insertAdjacentHTML('beforeend','<span class="tag">'+esc(I.item(u.equippedAccessory).name)+'</span>');
   };
@@ -23728,7 +23850,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const rows=this.supportSpells(u,healing).map(id=>{
       const spell=Magic.get(id), count=this.game.supportTargets(u,id).length;
       return '<button type="button" class="battle-loadout-row" data-support-choice="'+esc(id)+'"'+(count?'':' disabled')+'>'+
-        '<span class="bag-icon">'+icon(spell)+'</span><span><strong>'+esc(spell.name)+'</strong><small>射程 '+Magic.rangeOf(spell,u).join('–')+' · '+count+' 个目标</small></span><b>'+u.spellUses[id]+' / '+spell.uses+'</b></button>';
+        '<span class="bag-icon">'+icon(spell)+'</span><span><strong>'+esc(spell.name)+'</strong><small>射程 '+Magic.rangeOf(spell,u).join('–')+' · '+count+' 个目标</small></span><b>'+u.spellUses[id]+' / '+I.spellCap(u,spell)+'</b></button>';
     });
     const card=this.openActionPicker('<h3>'+(healing?'治疗':'辅助魔法')+'</h3><div class="battle-loadout-list">'+rows.join('')+
       '</div><button type="button" class="command-back" data-overlay-close>‹ 返回行动</button>');
@@ -23736,7 +23858,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   };
   UP.chooseSupportTarget=function(caster,id){
     const s=Magic.get(id),targets=this.game.supportTargets(caster,id),amount=Magic.healAmount(s,caster);
-    this.openActionPicker('<div class="modal-kicker">FAITH MAGIC</div><h2 class="modal-title" id="overlay-title">'+esc(s.name)+' · 选择目标</h2><p class="modal-sub">'+esc(s.description)+' 剩余 '+caster.spellUses[id]+'/'+s.uses+' 次。</p><div class="battle-loadout-list">'+targets.map(t=>'<button class="battle-loadout-row" data-support-target="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>HP '+t.hp+'/'+t.maxHp+' · 距离 '+M.Grid.manhattan(caster,t)+' 格'+(['heal','fortify'].includes(s.effect)?' · 预计回复 '+Math.min(t.maxHp-t.hp,amount):'')+'</small></span><b>'+(s.effect==='fortify'||s.effect==='restore'?'范围内全体':'选择')+'</b></button>').join('')+'</div><div class="modal-actions"><button class="modal-btn" data-support-back>返回魔法</button></div>');
+    this.openActionPicker('<div class="modal-kicker">FAITH MAGIC</div><h2 class="modal-title" id="overlay-title">'+esc(s.name)+' · 选择目标</h2><p class="modal-sub">'+esc(s.description)+' 剩余 '+caster.spellUses[id]+'/'+I.spellCap(caster,s)+' 次。</p><div class="battle-loadout-list">'+targets.map(t=>'<button class="battle-loadout-row" data-support-target="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>HP '+t.hp+'/'+t.maxHp+' · 距离 '+M.Grid.manhattan(caster,t)+' 格'+(['heal','fortify'].includes(s.effect)?' · 预计回复 '+Math.min(t.maxHp-t.hp,amount):'')+'</small></span><b>'+(s.effect==='fortify'||s.effect==='restore'?'范围内全体':'选择')+'</b></button>').join('')+'</div><div class="modal-actions"><button class="modal-btn" data-support-back>返回魔法</button></div>');
     const back=()=>this.showSupportSpells(caster,M.Talents.healingSpell(s));
     this.pickerBack=back;
     this.actionPickerCard.querySelector('[data-support-back]').onclick=back;
@@ -23793,10 +23915,11 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   function bar(u,id=u.classId){const p=A.progress(u,id);if(!p||u.side==='enemy')return '';
     return '<div class="growth-exp mastery-exp"><div><strong>'+esc(M.Classes.get(id).name)+' · '+(p.mastered?'已专精':'职业经验')+'</strong><span>'+p.xp+' / '+p.required+' CEXP</span></div><div class="growth-exp-track mastery-track" role="progressbar" aria-label="'+esc(M.Classes.get(id).name)+'职业经验" aria-valuemin="0" aria-valuemax="'+p.required+'" aria-valuenow="'+p.xp+'"><i style="width:'+Math.floor(p.xp/p.required*100)+'%"></i></div></div>';
   }
-  function rewards(u,id){const p=A.progress(u,id);return '<div class="mastery-rewards"><strong>'+(p.mastered?'✓ 已专精':'专精奖励 · '+p.xp+'/'+p.required)+'</strong>'+p.rewards.map(r=>'<p><b>'+esc(r.name)+'</b> <small>'+(r.kind==='art'?'战技'+(r.exclusive?' · 职业限定':''):'可装备技能')+'</small><br>'+esc(r.description)+'</p>').join('')+'</div>';}
+  function rewards(u,id){const p=A.progress(u,id);if(!p)return '';if(!p.rewards.length)return '<div class="mastery-rewards"><strong>职业经验 · '+p.xp+'/'+p.required+'</strong><p>固有技能转入即生效，不占专精栏；该职业暂未设置额外专精奖励。</p></div>';return '<div class="mastery-rewards"><strong>'+(p.mastered?'✓ 已专精':'专精奖励 · '+p.xp+'/'+p.required)+'</strong>'+p.rewards.map(r=>'<p><b>'+esc(r.name)+'</b> <small>'+(r.kind==='art'?'战技'+(r.exclusive?' · 职业限定':''):'可装备技能')+'</small><br>'+esc(r.description)+'</p>').join('')+'</div>';}
   function skills(u,lock){const ids=A.learned(u),passives=ids.filter(id=>A.abilities[id]),arts=ids.filter(id=>A.arts[id]);
     return '<header class="growth-heading"><small>CLASS MASTERY</small><h3>'+esc(u.name)+' · 职业专精</h3><p>已装备 '+u.masteryEquipped.length+' / 5 个专精技能</p></header>'+bar(u)+
       '<p class="loadout-footnote">所有同伴初始习得并装备平民精通技能「HP上限＋5」，占用1个专精技能栏，可自由卸下。参与一场敌我交战（包括未命中、未造成伤害与防守），或成功使用一次辅助魔法／辅助战技，当前职业经验＋1。多段攻击按整场计一次，满条自动习得奖励；已专精职业停止积累。转职保留每种职业的独立进度。</p>'+
+      (M.Classes.get(u.classId)?.skill?'<aside class="class-current"><strong>职业固有 · '+esc(M.Classes.get(u.classId).skill.name)+'</strong><p>'+esc(M.Classes.get(u.classId).skill.description)+'</p><small>当前职业生效，不占专精栏</small></aside>':'')+
       (lock?'<p class="loadout-notice is-locked">'+esc(lock)+'</p>':'')+
       '<h4>已学技能 · 自动装备至多5个</h4><div class="mastery-skill-list">'+(passives.length?passives.map(id=>{const a=A.abilities[id],on=A.has(u,id);return '<article class="class-card'+(on?' is-current':'')+'"><strong>'+esc(a.name)+(on?' · 装备中':'')+'</strong><p>'+esc(a.description)+'</p><button type="button" data-mastery-equip="'+id+'"'+(lock||!on&&u.masteryEquipped.length>=5?' disabled':'')+'>'+(on?'卸下技能':'装备技能')+'</button></article>';}).join(''):'<p>职业经验满后，会在这里学会专精技能。</p>')+'</div>'+
       '<h4>已学战技</h4><div class="mastery-skill-list">'+(arts.length?arts.map(id=>{const a=A.arts[id];return '<article class="class-card"><strong>'+esc(a.name)+'</strong><p>'+esc(a.description)+'</p><small>'+(a.exclusive?'限 '+a.exclusive.map(c=>esc(M.Classes.get(c).name)).join(' / '):'转职后保留使用')+(a.cost?' · 每次消耗'+a.cost+'武器耐久':' · 消耗一次行动')+'</small></article>';}).join(''):'<p>部分职业满经验后还会习得战技。</p>')+'</div>'+
@@ -25562,7 +25685,7 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
   const tabs = [['stats','状态'],['growth','成长率'],['bag','背包配置'],['magic','已学魔法'],['classes','职业目录'],['mastery','职业专精']];
   const icon = e => e.kind === 'unarmed' ? '<span class="sheet-glyph">拳</span>' : e.kind === 'key' ? '<span class="sheet-glyph">⚿</span>' :
     '<img alt="" src="' + (global.MYGO_EQUIPMENT_ICONS?.[e.kind === 'spell' ? 'spell_' + e.id : e.icon] || 'assets/equipment/icons/' + (e.kind === 'spell' ? 'spell_' + e.id : e.icon) + '.png') + '">';
-  const uses = (u, e, slot) => e.kind === 'unarmed' ? '∞' : e.kind === 'spell' ? (u.spellUses[e.id] || 0) + ' / ' + e.uses : e.uses != null ? (slot?.uses ?? 0) + ' / ' + e.uses : '—';
+  const uses = (u, e, slot) => e.kind === 'unarmed' ? '∞' : e.kind === 'spell' ? (u.spellUses[e.id] || 0) + ' / ' + M.Inventory.spellCap(u,e) : e.uses != null ? (slot?.uses ?? 0) + ' / ' + e.uses : '—';
   const skill = (name, meta, description, active = true) => '<details class="sheet-skill' + (active ? '' : ' is-locked') + '" name="unit-skill"><summary><span class="skill-seal" aria-hidden="true">◇</span><strong>' + esc(name) + '</strong><small>' + esc(meta) + '</small></summary><p>' + esc(description) + '</p></details>';
 
   UP.ensureCommands = function () {
@@ -25678,11 +25801,12 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
       addCommand(label, className, () => this.showSupportSpells(u, healing),
         canCast ? '' : '当前没有有效目标或可用次数');
     }
-    if (u.classId === 'dancer') {
+    if (u.classId === 'ghost_dancer') {
       addCommand('跳舞', 'dance-action', () => this.chooseMasteryTarget(u, 'dance'),
-        M.Mastery.assistTargets(this.game, u, 'dance').length ? '' : '需要相邻且已行动的非舞者同伴');
+        M.Mastery.assistTargets(this.game, u, 'dance').length ? '' : '需要相邻且已行动的非鬼舞者同伴');
     }
-    const ordered = ['attack','equip-action','heal-action','dance-action','support-action','loadout-action'];
+    if(u.classId==='saint_fighter')addCommand(u.status.classNoCounter?'舍身制敌 · 已发动':'舍身制敌 · HP−'+Math.ceil(u.maxHp*.1),'class-skill-action',()=>{try{const r=this.game.activateClassSkill(u);this.updateAll();this.enterActionMode();this.showToast('消耗 '+r.cost+' HP，下次主动交战敌人无法反击。','success');}catch(e){this.showToast(e.message,'error');}},this.game.classSkillReason(u));
+    const ordered = ['attack','equip-action','heal-action','dance-action','class-skill-action','support-action','loadout-action'];
     const rank = b => {
       const index = ordered.findIndex(name => b.classList.contains(name));
       if (index >= 0) return index;
@@ -25721,11 +25845,13 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const C = M.Combat, w = u.weapon;
     const need = M.Growth.required(u.level), p = M.Mastery.progress(u), arts = M.Mastery.availableArts(u);
     const total = C.statTotalOf(u), guard = M.Talents?.guardBonus(u,map) || 0;
-    const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,guard+(M.Talents?.defBonus(u)||0)],['技巧',u.dex,M.Talents?.dexBonus(u)||0],['魔防',u.res,guard],['速度',u.spd,0],['移动',u.move,0]];
+    const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,guard+(M.Talents?.defBonus(u)||0)],['技巧',u.dex,(M.Talents?.dexBonus(u)||0)+(M.Mastery.bonus(u,'dex')||0)],['魔防',u.res,guard],['速度',u.spd,M.Mastery.bonus(u,'spd')||0],['移动',u.move,0]];
     const itemRow = (e,slot,equipped=false) => '<div class="sheet-item' + (equipped ? ' is-equipped' : '') + '"><span class="sheet-item-icon">' + icon(e) + '</span><strong>' + esc(e.name) + '</strong><span>' + uses(u,e,slot) + '</span></div>';
     const talentRows = M.Talents.list(u).map(t => skill(t.name,(t.slot === 0 ? '通用' : '个人') + ' · ' + (t.active ? '已觉醒' : 'Lv.' + t.level),t.description,t.active)).join('');
     const abilities = u.masteryEquipped || [];
-    const equipped = abilities.map(id => M.Mastery.abilities[id]).filter(Boolean).map(s => skill(s.name,'已装备',s.description)).join('');
+    const innate=M.Classes.get(u.classId)?.skill;
+    const classStates=[['classDance','鬼舞','速度、技巧各＋5。'],['classMagicSeal','魔封','无法使用攻击和辅助魔法，持续至下次所属阶段结束。'],['classNoCounter','舍身制敌','下一次主动交战无法被反击。'],['classRangerAvoid','神光步','回避＋15，持续到下一次行动。']].filter(([id])=>u.status[id]).map(([,name,description])=>skill(name,'当前状态',description)).join('');
+    const equipped = classStates+(innate?skill(innate.name,'职业固有 · 不占专精栏',innate.description):'')+abilities.map(id => M.Mastery.abilities[id]).filter(Boolean).map(s => skill(s.name,'已装备',s.description)).join('');
     return '<div class="status-sheet"><section class="sheet-column sheet-person"><h4>个人情报</h4><h3 class="sheet-name">' + esc(u.name) + '<span>' + esc(u.gender || '') + '</span></h3><div class="sheet-identity"><canvas width="192" height="192" data-sheet-portrait></canvas><dl><div><dt>职业</dt><dd>' + esc(u.className) + '</dd></div><div><dt>等级</dt><dd>Lv. ' + u.level + '</dd></div><div><dt>状态</dt><dd>' + (u.dead ? '撤退' : u.side==='enemy' ? '敌军' : u.side==='ally' ? '友军' : u.acted ? '已行动' : '可行动') + '</dd></div></dl></div>' +
       '<div class="sheet-hp"><span>HP</span><strong>' + u.hp + '<small> / ' + u.maxHp + '</small></strong><i style="--fill:' + clamp(u.hp / u.maxHp * 100,0,100) + '%"></i></div>' +
       (u.side === 'player' ? '<div class="sheet-experience"><div><span>EXP</span><b>' + (need ? u.exp + ' / ' + need : 'MAX') + '</b></div><i style="--fill:' + (need ? clamp(u.exp / need * 100,0,100) : 100) + '%"></i></div>' : '') +
@@ -26133,7 +26259,8 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
     const growthDemo = params.get('growth-demo');
     const talentDemo = params.get('talent-demo');
     const masteryDemo = params.get('mastery-demo');
-    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo) {
+    const masterClassDemo = params.get('master-class-demo');
+    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo || masterClassDemo) {
       let saved = null;
       ui.saveManager = {
         save(game) { saved = { ok: true, snapshot: game.serialize(), savedAt: new Date().toISOString() };
@@ -26158,7 +26285,16 @@ body.soul-ui {font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px
         const entry = new global.MyGO.EntryScreen(ui);
         global.MYGO_ENTRY = entry;
         global.MyGO.entry = entry;
-        if (masteryDemo && global.MyGO.Mastery) {
+        if(masterClassDemo){
+          const M=global.MyGO,member=ui.game.getUnit('soyo'),job=M.Classes.get(masterClassDemo)||M.Classes.get('star_swordsman');
+          ui.chapterPlayed=true;
+          while(member.level<30)M.Growth.award(member,M.Growth.required(member.level));
+          M.Classes.apply(member,job.id);member.inventory=['iron_sword','iron_lance','iron_axe','iron_bow','iron_gauntlets'].map(M.Inventory.make);M.Inventory.sync(member);
+          Object.assign(member,{x:7,y:13,acted:false});Object.assign(ui.game.getUnit('tomori'),{x:8,y:13,hp:10,acted:true});
+          ui.game.convoy.push(...Array.from({length:10},()=>M.Inventory.make('master_seal')));
+          for(const unit of ui.game.units)ui.renderer.snapUnit(unit);
+          ui.updateAll();entry.open({force:true});entry.openFormation();entry.selectedUnitId=member.id;entry.loadoutTab='classes';entry.classTier='master';entry.renderFormationList();entry.renderFormationDetail();
+        } else if (masteryDemo && global.MyGO.Mastery) {
           // Disposable mastery fixture; the memory save manager isolates real progress.
           ui.chapterPlayed=true;
           const member=ui.game.getUnit('soyo'),target=ui.game.getUnit('tomori'),M=global.MyGO;

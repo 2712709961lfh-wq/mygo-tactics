@@ -17,9 +17,9 @@ function weapon(u,id){u.inventory=[I.make(id)];u.equippedWeapon=id;u.weaponTypes
 const low={int(a){return a;}};
 const noCrit={int(a,b){return a===1&&b===100?50:a;}};
 
-test('36种职业均有专精奖励、阶段门槛和可执行技能／战技',()=>{
-  assert.equal(Object.keys(A.jobs).length,36);for(const j of M.Classes.items){assert(A.get(j.id).rewards.length);for(const r of A.get(j.id).rewards)assert(r.description&&r.kind);}
-  assert.equal(A.get('commoner').required,20);assert.equal(A.get('fighter').required,60);assert.equal(A.get('priest').required,100);assert.equal(A.get('swordmaster').required,150);assert.equal(A.get('gremory').required,200);assert.equal(A.get('dancer'),null);assert.equal(A.get('trickster').required,150);
+test('32种职业有独立经验，原有职业保留专精，原创最高级有固有技能',()=>{
+  assert.equal(Object.keys(A.jobs).length,32);for(const j of M.Classes.items){assert(j.skill||A.get(j.id).rewards.length);for(const r of A.get(j.id).rewards)assert(r.description&&r.kind);}
+  assert.equal(A.get('commoner').required,20);assert.equal(A.get('fighter').required,60);assert.equal(A.get('priest').required,100);assert.equal(A.get('swordmaster').required,150);assert.equal(A.get('archbishop').required,200);assert.equal(A.get('dancer'),null);assert.equal(A.get('trickster'),null);
   assert.equal(A.get('brawler').rewards[0].id,'unarmed_combat');assert.equal(A.get('priest').rewards[0].id,'miracle');assert.equal(A.get('sniper').rewards[0].id,'hunters_volley');
 });
 test('满条只解锁一次，自动装备，跨职业保留不同进度',()=>{
@@ -45,27 +45,10 @@ test('成功辅助魔法只加一次，失败／满血目标不增加',()=>{
 test('预览与整场锁定不增加职业经验或改变真实技能／HP',()=>{
   const {g,u,e}=setup();const before=JSON.stringify(I.pack(u)),hp=u.hp,ehp=e.hp;g.previewCombat(u,e);g.rollCombat(u,e);assert.equal(JSON.stringify(I.pack(u)),before);assert.equal(u.hp,hp);assert.equal(e.hp,ehp);
 });
-test('保留职业的鬼神／魔神／飞燕／明镜按发起方生效，命中常驻',()=>{
-  const {g,u,e}=setup();skills(u,['brigand','mage','pegasus_knight','mortal_savant'],['death_blow','fiendish_blow','darting_blow','warding_blow']);
-  u.level=9;weapon(u,'training_sword');u.weapon={...u.weapon,weight:0};const context={initiatorId:u.id};assert.equal(C.strOf(u,g.map,context)-C.strOf(u,g.map,{initiatorId:e.id}),6);assert.equal(C.attackSpeedOf(u,g.map,context)-C.attackSpeedOf(u,g.map,{initiatorId:e.id}),6);assert.equal(C.defenseOf(u,g.map,false,context)-C.defenseOf(u,g.map,false,{initiatorId:e.id}),0);assert.equal(C.defenseOf(u,g.map,true,context)-C.defenseOf(u,g.map,true,{initiatorId:e.id}),6);assert.equal(A.bonus(u,'mag',context),6);
-  skills(u,['archer'],['hit20']);const h=C.hitOf(u);u.masteryEquipped=[];assert.equal(h-C.hitOf(u),20);
-});
-test('觉醒、破魔破弓和DLC命中回避的条件实际进入公式',()=>{
-  const {g,u,e}=setup();skills(u,['hero','falcon_knight','wyvern_lord','bow_knight'],['defiant_str','defiant_avoid','defiant_crit','defiant_spd']);u.hp=1;const ctx={initiatorId:e.id};assert.equal(A.bonus(u,'str',ctx),8);assert.equal(A.bonus(u,'spd',ctx),8);assert.equal(A.bonus(u,'crit',ctx),50);assert.equal(A.bonus(u,'avoid',ctx),30);u.hp=u.maxHp;assert.equal(A.bonus(u,'str',ctx),0);
-  skills(u,['trickster','valkyrie','war_monk','grappler','warlock'],['duelists_blow','uncanny_blow','brawl_avoid','tomebreaker','bowbreaker']);weapon(u,'iron_gauntlets');weapon(e,'levin_sword');assert.equal(A.bonus(u,'avoid',{initiatorId:u.id},e),60);assert.equal(A.bonus(u,'hit',{initiatorId:u.id},e),50);
-});
-test('埋伏与回击改变真实出手顺序，职业战技不再普通追击',()=>{
-  const {g,u,e}=setup();e.side='player';u.side='enemy';skills(e,['mercenary'],['vantage']);e.hp=20;let f=C.forecast(u,e,g.map);assert.equal(f.order[0].attackerId,e.id);
-  e.side='player';u.side='enemy';e.hp=e.maxHp;skills(e,['war_master'],['quick_riposte']);f=C.forecast(u,e,g.map);assert.equal(f.attackCount,1);assert.equal(f.counterCount,2);
-});
 test('祈祷／大盾／灭杀的随机结果锁定，首领保留保护',()=>{
   const {g,u,e}=setup();skills(u,['priest'],['miracle']);u.lck=100;u.hp=20;e.str=200;weapon(e,'iron_sword');let r=C.rollRound(e,u,g.map,low);assert.equal(r.strikes[0].hpAfter,1);assert(r.strikes[0].masteryProcs.includes('祈祷'));assert.equal(u.hp,20);
   u.hp=60;skills(u,['fortress_knight'],['pavise']);u.dex=100;e.str=20;r=C.rollRound(e,u,g.map,low);assert(r.strikes[0].masteryProcs.includes('大盾'));assert.equal(r.strikes[0].finalDamage,Math.floor((r.strikes[0].crit?r.strikes[0].critDamage:r.strikes[0].damage)/2));
   skills(u,['assassin'],['lethality']);u.dex=400;weapon(u,'iron_sword');e.hp=100;e.def=999;e.boss=false;e.tags=[];r=C.rollRound(u,e,g.map,low);assert.equal(r.strikes[0].hpAfter,0);e.boss=true;r=C.rollRound(u,e,g.map,low);assert(r.strikes[0].hpAfter>0);
-});
-test('魔防封锁／魔力转换在整场后结算，锁定与真实HP一致',()=>{
-  const {g,u,e}=setup();skills(u,['dark_knight'],['seal_resistance']);u.dex=100;u.str=15;e.def=0;e.maxHp=300;e.hp=300;const r=C.rollRound(u,e,g.map,low);assert(r.masteryEffects.some(x=>x.status.masterySealRes===1));assert.equal(e.hp,300);g.applyCombat(r);assert.equal(e.hp,r.defenderHpAfter);assert.equal(e.status.masterySealDef,undefined);assert.equal(e.status.masterySealRes,1);g.expireStatuses('enemy');assert.equal(e.status.masterySealDef,undefined);
-  const z=setup();skills(z.u,['dark_flier'],['transmute']);weapon(z.e,'levin_sword');z.u.hp=z.u.maxHp=200;z.g.phase='enemy';const magic=C.rollRound(z.e,z.u,z.g.map,low);z.g.applyCombat(magic);assert.equal(z.u.status.masteryTransmute,1);assert.equal(A.bonus(z.u,'lck'),3);z.g.beginNextPlayerPhase();assert.equal(z.u.status.masteryTransmute,1);z.g.beginEnemyPhase();assert.equal(z.u.status.masteryTransmute,undefined);
 });
 test('主教专精回复每我方阶段一次',()=>{
   const {g,u,e}=setup();skills(u,['bishop'],['renewal']);u.hp=10;u.str=30;e.hp=10;e.boss=false;const r=C.rollRound(u,e,g.map,low);assert.equal(r.strikes[0].masteryHealing,0);g.applyCombat(r);assert.equal(u.hp,r.attackerHpAfter);const before=u.hp;g.phase='enemy';g.beginNextPlayerPhase();assert.equal(u.hp,Math.min(u.maxHp,before+Math.floor(u.maxHp*.2)));
@@ -83,18 +66,13 @@ test('战技提前击破仍扣总耐久，恰好足够耐久可打完，不能�
   u.acted=false;M.Classes.apply(u,'myrmidon');assert(A.artReason(u,'astra'));assert.throws(()=>g.selectCombatArt(u,'astra'));
   M.Classes.apply(u,'swordmaster');weapon(u,'iron_sword');u.str=999;e.hp=1;e.dead=false;e.def=0;g.selectCombatArt(u,'astra');const before=u.inventory[0].uses;const kill=g.rollCombat(u,e);g.applyCombat(kill);assert.equal(u.inventory[0].uses,before-9);assert.equal(kill.strikes.length,1);
 });
-test('三角攻阵验证三名飞行单位，魔法格斗与全特效接入伤害预告',()=>{
-  const {g,u,e}=setup();master(u,'pegasus_knight');M.Classes.apply(u,'pegasus_knight');weapon(u,'iron_lance');g.selectCombatArt(u,'triangle_attack');assert(!g.canAttack(u,e));for(const [id,x,y] of [['anon',6,4],['rana',6,6]])Object.assign(g.getUnit(id),{x,y,tags:['flying']});assert(g.canAttack(u,e));
-  master(u,'war_monk');M.Classes.apply(u,'war_monk');weapon(u,'iron_gauntlets');u.combatArtId='pneuma_gale';assert(C.preview(u,e,g.map).magic);assert.equal(A.rangeOf(u).join(','),'1,2');
-  master(u,'war_master');M.Classes.apply(u,'war_master');weapon(u,'iron_axe');u.combatArtId='war_masters_strike';assert.equal(C.preview(u,e,g.map).effectiveness,3);
-});
-test('辅助战技先验证全路径与占用；带回、冲撞、拉近、换位实际移动',()=>{
-  for(const [job,id,expected] of [['soldier','reposition',[4,5]],['fighter','shove',[7,5]],['monk','draw_back',[5,5]],['trickster','foul_play',[5,5]]]){
+test('辅助战技先验证全路径与占用；带回、冲撞、拉近实际移动',()=>{
+  for(const [job,id,expected] of [['soldier','reposition',[4,5]],['fighter','shove',[7,5]],['monk','draw_back',[5,5]]]){
     const {g,u,e}=setup(),t=g.getUnit('anon');e.x=15;Object.assign(t,{x:6,y:5});master(u,job);M.Classes.apply(u,job);u.acted=false;assert(A.assistTargets(g,u,id).some(x=>x.id===t.id));g.useMasteryAssist(u,t,id);assert.equal(t.x,expected[0]);assert.equal(t.y,expected[1]);assert(u.acted);
   }
   const {g,u,e}=setup(),t=g.getUnit('anon');e.x=15;Object.assign(t,{x:6,y:5});master(u,'fighter');g.map.tiles[5][7]='wall';assert(!A.assistTargets(g,u,'shove').some(x=>x.id===t.id));assert.throws(()=>g.useMasteryAssist(u,t,'shove'));assert.equal(t.x,6);assert(!u.acted);
 });
-test('删除舞者后无法转职或习得舞蹈奖励',()=>{
+test('旧舞者不再转职，鬼舞者跳舞由固有技能提供',()=>{
   const {g,u}=setup();assert.equal(A.get('dancer'),null);assert.throws(()=>M.Classes.apply(u,'dancer'),/未知职业/);assert(!A.availableArts(u).some(a=>a.id==='dance'));
 });
 test('偷窃检查速度、背包、物品类型，并移除敌方对应掉落',()=>{
@@ -130,11 +108,6 @@ test('战后封锁不受新版哈气阻止，与其他减益取最大且可被�
   const {g,u}=setup(),t=g.getUnit('rana');t.level=20;M.Talents.sync(t);t.status.masterySealDef=1;assert.equal(M.Talents.penalty(t,'masterySealDef',6),6);M.Talents.sync(t);assert.equal(t.status.masterySealDef,1);
   u.status={defDown:1,masterySealDef:1,masterySealRes:1,talentResDown:1};const physical=C.defenseOf(u,g.map,false),magic=C.defenseOf(u,g.map,true);u.status={};assert.equal(C.defenseOf(u,g.map,false)-physical,6);assert.equal(C.defenseOf(u,g.map,true)-magic,6);
   const s=g.getUnit('soyo');Object.assign(s,{level:30,x:4,y:5});I.learn(s);s.learnedSpells.push('restore');s.spellUses.restore=10;u.status.masterySealDef=1;const r=g.castSupport(s,'restore',u);assert(r);assert.equal(u.status.masterySealDef,undefined);
-});
-test('DLC魔力转换不在主动进攻时触发；舞蹈幸运也参与魔法命中',()=>{
-  const {g,u,e}=setup();skills(u,['dark_flier'],['transmute']);weapon(e,'levin_sword');u.hp=u.maxHp=300;
-  const r=C.rollRound(u,e,g.map,low);g.applyCombat(r);assert.equal(u.status.masteryTransmute,undefined);
-  weapon(u,'levin_sword');const hit=C.hitOf(u);u.status.masteryDance=1;assert.equal(C.hitOf(u)-hit,4); // +4 dex and +4 luck, averaged.
 });
 test('偷取关卡真实钥匙后，读档和后续击破都不会复制钥匙掉落',()=>{
   const g=new M.Game({stage:5}),u=g.getUnit('tomori'),e=g.living('enemy').find(t=>t.inventory.some(i=>i.id==='chest_key'));
