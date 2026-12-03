@@ -9,15 +9,17 @@ function setup(){const g=new M.Game({seed:947}),a=g.getUnit('tomori'),b=g.getUni
   g.map={cols:20,rows:20,tiles:Array.from({length:20},()=>Array(20).fill('plain'))};
   g.units.forEach((u,n)=>Object.assign(u,{x:n%20,y:Math.floor(n/20)+12}));Object.assign(a,{x:4,y:4});Object.assign(b,{x:5,y:4});return{g,a,b};}
 function plain(v){return JSON.parse(JSON.stringify(v));}
-test('九人成长率与2026-11-17新版Excel全部72项一致',()=>{
-  const expected={tomori:[45,35,30,50,55,45,25,30],anon:[35,35,20,55,50,35,25,35],rana:[40,35,35,40,60,45,30,35],soyo:[25,15,60,60,50,10,15,40],taki:[55,50,25,45,30,45,45,20],xueyue:[30,45,30,40,50,50,25,20],nina:[45,50,20,50,45,35,30,25],nijika:[45,30,35,35,35,50,35,45],subaru:[40,25,65,45,30,55,25,45]};
+test('九人成长率与2026-12-03新版Excel全部72项一致',()=>{
+  const expected={tomori:[40,35,35,50,55,40,25,30],anon:[35,35,20,55,50,35,25,35],rana:[35,35,35,50,60,45,30,30],soyo:[25,15,60,50,50,15,15,40],taki:[55,50,25,40,30,35,45,25],xueyue:[30,45,30,40,50,45,25,25],nina:[45,50,20,50,45,35,30,25],nijika:[45,30,35,35,35,50,35,45],subaru:[35,25,65,45,30,50,25,40]};
   assert.equal(Object.keys(D.personal).length,9);for(const [id,values] of Object.entries(expected))assert.equal(D.keys.map(k=>D.personal[id].rates[k]).join(','),values.join(','),id);
   const source=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/research/growth-source.json'),'utf8'));
   assert.equal(source.range,'Sheet1!A1:I10');assert.deepEqual(plain(D.personal),source.personal);
+  assert.equal(source.updated,'2026-12-03');
+  assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../',source.source))).digest('hex'),source.sha256);
 });
 test('36个职业成长修正齐全，当前职业实际成长含负修正',()=>{
   for(const c of M.Classes.items)assert(D.classes[c.id],c.id);assert.equal(Object.keys(D.classes).length,36);
-  const g=new M.Game();assert.equal(G.rates(g.getUnit('tomori')).maxHp,55);assert.equal(G.rates(g.getUnit('tomori')).spd,60);assert.equal(G.rates(g.getUnit('tomori')).res,25);
+  const g=new M.Game();assert.equal(G.rates(g.getUnit('tomori')).maxHp,50);assert.equal(G.rates(g.getUnit('tomori')).spd,60);assert.equal(G.rates(g.getUnit('tomori')).res,25);
   assert.equal(G.rates(g.getUnit('soyo')).maxHp,30);assert.equal(G.rates(g.getUnit('soyo')).mag,60);assert.equal(G.rates(g.getUnit('soyo')).res,45);
 });
 test('升级门槛使用变动曲线，21至23级拐点和上限正确',()=>{for(const [lv,n] of [[1,100],[5,146],[10,235],[20,611],[21,672],[22,716],[23,752],[31,1111],[50,2809],[51,2950],[99,0]])assert.equal(G.required(lv),n,'Lv.'+lv);});
@@ -68,6 +70,21 @@ test('满血目标、取消施法、待机和机关不提供辅助经验',()=>{c
 test('真实圣疗结算增加经验，不能重复施放已行动角色',()=>{const {g,a}=setup(),s=g.getUnit('soyo');Object.assign(s,{x:3,y:4});a.hp=1;const r=g.castSupport(s,'heal',a);assert.equal(s.exp,14);assert.equal(r.experience[0].gained,14);assert.throws(()=>g.castSupport(s,'heal',a));assert.equal(s.exp,14);});
 test('成长随机数独立于战斗随机数，读档后下一级成长完全一致',()=>{const g=new M.Game({seed:876}),u=g.getUnit('soyo');G.award(u,146);const saved=g.serialize(),h=new M.Game();h.restore(saved);for(let n=0;n<40;n++)g.rng.int(1,100);const r=G.award(u,G.required(u.level)),r2=G.award(h.getUnit(u.id),G.required(u.level));assert.deepEqual(plain(r.levels),plain(r2.levels));});
 test('存档恢复成长属性、等级、经验和随机状态，而非任意临时属性',()=>{const g=new M.Game({seed:543}),u=g.getUnit('soyo');G.award(u,146);u.exp=53;u.hp=5;const h=new M.Game();h.restore(g.serialize());const v=h.getUnit(u.id);for(const key of [...D.keys,'level','exp','hp','growthRngState'])assert.equal(v[key],u[key],key);assert.deepEqual(plain(G.pack(v)),plain(G.pack(u)));});
+test('旧成长率产生的等级与属性原样读入，后续升级使用新概率',()=>{
+  const oldM={...M,GrowthData:{...D,personal:{...D.personal,soyo:{name:'长崎爽世',rates:{...D.personal.soyo.rates,dex:60,lck:10}}}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/growth.js'),'utf8'),{window:{MyGO:oldM}});
+  const g=new M.Game({seed:543}),u=g.getUnit('soyo');
+  oldM.Growth.award(u,oldM.Growth.required(u.level));oldM.Growth.award(u,oldM.Growth.required(u.level));
+  u.exp=53;u.hp=5;const before=plain(G.pack(u)),h=new M.Game();h.restore(g.serialize());const v=h.getUnit(u.id);
+  assert.deepEqual(plain(G.pack(v)),before);
+  for(const key of [...D.keys,'level','exp','hp','classId'])assert.equal(v[key],u[key],key);
+  assert.equal(G.personalRates(v).dex,50);assert.equal(G.personalRates(v).lck,15);
+  let index=0;const rolls=[99,99,99,55,99,12,99,0];
+  const gains=G.rollLevel(v,{int:()=>rolls[index++%rolls.length]});
+  assert.equal(gains.dex,0,'55 no longer passes the former 60% dex growth');
+  assert.equal(gains.lck,1,'12 now passes the updated 15% luck growth');
+  assert.equal(gains.res,1,'current class correction still applies');
+});
 test('跨章继承成长与经验，同时补满HP和魔法次数',()=>{const g=new M.Game({seed:543}),u=g.getUnit('soyo');G.award(u,146);u.hp=2;u.exp=46;u.spellUses.fire=0;const h=new M.Game({stage:2,loadout:g.exportLoadout()}),v=h.getUnit(u.id);assert.equal(v.level,u.level);assert.equal(v.exp,46);assert.equal(v.maxHp,u.maxHp);assert.equal(v.hp,v.maxHp);assert.equal(v.spellUses.fire,10);assert.deepEqual(plain(v.growthGains),plain(u.growthGains));});
 test('成长系统加入前的旧存档仍可迁移',()=>{const g=new M.Game(),saved=g.serialize();delete saved.growthVersion;for(const u of saved.units){delete u.growth;delete u.spellLearningVersion;}const h=new M.Game();h.restore(saved);for(const u of h.living('player')){assert.equal(u.level,M.CONFIG.UNITS.find(t=>t.id===u.id).level);assert.equal(u.exp,0);}});
 test('损坏的等级、经验、属性增量和成长随机状态会被拒绝',()=>{for(const mutate of [s=>s.level=100,s=>s.exp=-1,s=>s.exp=999,s=>s.gains.mag=-1,s=>s.gains.mag=4,s=>s.rngState=0,s=>s.version=2,s=>s.gains=null]){const saved=new M.Game().serialize();mutate(saved.units.find(u=>u.id==='soyo').growth);assert.throws(()=>new M.Game().restore(saved),/成长/);}});

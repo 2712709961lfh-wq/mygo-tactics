@@ -1,4 +1,4 @@
-/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-11-17.
+/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-03.
  * Class modifiers: Serenes Forest FE3H player growths, verified 2026-11-12.
  * Eight supplied stats only; movement and charm are not rolled. */
 (function(global){
@@ -8,12 +8,12 @@
   "tomori": {
     "name": "高松灯",
     "rates": {
-      "maxHp": 45,
+      "maxHp": 40,
       "str": 35,
-      "mag": 30,
+      "mag": 35,
       "dex": 50,
       "spd": 55,
-      "lck": 45,
+      "lck": 40,
       "def": 25,
       "res": 30
     }
@@ -34,14 +34,14 @@
   "rana": {
     "name": "要乐奈",
     "rates": {
-      "maxHp": 40,
+      "maxHp": 35,
       "str": 35,
       "mag": 35,
-      "dex": 40,
+      "dex": 50,
       "spd": 60,
       "lck": 45,
       "def": 30,
-      "res": 35
+      "res": 30
     }
   },
   "soyo": {
@@ -50,9 +50,9 @@
       "maxHp": 25,
       "str": 15,
       "mag": 60,
-      "dex": 60,
+      "dex": 50,
       "spd": 50,
-      "lck": 10,
+      "lck": 15,
       "def": 15,
       "res": 40
     }
@@ -63,11 +63,11 @@
       "maxHp": 55,
       "str": 50,
       "mag": 25,
-      "dex": 45,
+      "dex": 40,
       "spd": 30,
-      "lck": 45,
+      "lck": 35,
       "def": 45,
-      "res": 20
+      "res": 25
     }
   },
   "xueyue": {
@@ -78,9 +78,9 @@
       "mag": 30,
       "dex": 40,
       "spd": 50,
-      "lck": 50,
+      "lck": 45,
       "def": 25,
-      "res": 20
+      "res": 25
     }
   },
   "nina": {
@@ -112,14 +112,14 @@
   "subaru": {
     "name": "安和昴",
     "rates": {
-      "maxHp": 40,
+      "maxHp": 35,
       "str": 25,
       "mag": 65,
       "dex": 45,
       "spd": 30,
-      "lck": 55,
+      "lck": 50,
       "def": 25,
-      "res": 45
+      "res": 40
     }
   }
 };
