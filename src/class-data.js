@@ -1,6 +1,7 @@
 /* Fire Emblem: Three Houses playable class catalogue.
- * Certification skills reference the original; tiers and the dancer's token
- * follow this game's catalogue settings. DLC classes use master tier Lv.30.
+ * Beginner/intermediate/advanced follow the custom roster as of v5.33.0.
+ * Master classes are unchanged. Retired definitions only migrate old saves
+ * and preserve authored enemy templates; they cannot be certified.
  * Ordinary certification uses level + seal; special prerequisites remain.
  * Certified classes can be reused. See docs/CLASSES.md for reference boundaries.
  */
@@ -25,7 +26,7 @@
       ['myrmidon','剑客','Myrmidon','剑术 D','剑',4,false],
       ['soldier','士兵','Soldier','枪术 D','枪',4,false],
       ['fighter','战士','Fighter','斧术 / 弓术 / 格斗术任一 D','斧、弓、格斗',4,false],
-      ['monk','修道士','Monk','理学 / 信仰任一 D','理学、信仰',4,true]
+      ['monk','魔法师','Monk','理学 / 信仰任一 D','理学、信仰',4,true]
     ],
     intermediate: [
       ['dancer','舞者','Dancer','舞者转职证','剑、指挥',6,true],
@@ -39,11 +40,11 @@
       ['mage','术师','Mage','理学 C','理学、信仰',4,true],
       ['dark_mage','暗术师','Dark Mage','理学 C；消耗暗魔法准考证','理学、信仰',4,true,'男'],
       ['priest','牧师','Priest','信仰 C','理学、信仰',4,true],
-      ['pegasus_knight','飞马骑士','Pegasus Knight','枪术 C、飞行 D','剑、枪、飞行',6,false,'女']
+      ['pegasus_knight','天翼兵','Pegasus Knight','枪术 C、飞行 D','剑、枪、飞行',6,false,'女']
     ],
     advanced: [
       ['hero','勇者','Hero','剑术 B、斧术 C','剑、斧',5,false,'男'],
-      ['swordmaster','刀剑将领','Swordmaster','剑术 A','剑',5,false],
+      ['swordmaster','剑圣','Swordmaster','剑术 A','剑',5,false],
       ['assassin','暗杀者','Assassin','剑术 B、弓术 C','剑、弓',6,false],
       ['fortress_knight','要塞','Fortress Knight','斧术 B、重装 B','枪、斧、重装',4,false],
       ['paladin','圣骑士','Paladin','枪术 B、马术 B','剑、枪、马术',8,false],
@@ -78,7 +79,10 @@
   const armored = new Set(['armored_knight','fortress_knight','great_knight']);
   const sealFor=(id,tier)=>id==='dancer'?'dancer_seal':['dark_mage','dark_bishop'].includes(id)?'dark_seal':dlc.has(id)?'abyssian_seal':({beginner:'beginner_seal',intermediate:'intermediate_seal',advanced:'advanced_seal',master:'master_seal'}[tier]||null);
   const sealNames={beginner_seal:'初级转职证',intermediate_seal:'中级转职证',advanced_seal:'高级转职证',master_seal:'最上级转职证',dark_seal:'暗魔法转职证',abyssian_seal:'地下转职证',dancer_seal:'舞者转职证'};
-  const items = Object.freeze(tiers.flatMap(tier => rows[tier.id].map(row => Object.freeze({
+  const retiredIds = new Set(['dancer','armored_knight','cavalier','dark_mage','paladin','wyvern_rider','warrior','dark_bishop']);
+  // The complete old metadata is private: no retired class enters the UI,
+  // reclass APIs, mastery catalogue or player growth tables.
+  const definitions = tiers.flatMap(tier => rows[tier.id].map(row => Object.freeze({
     id:row[0], name:row[1], en:row[2], tier:tier.id, tierName:tier.name,
     minLevel:tier.level, referenceRequirements:row[3],
     seal:sealFor(row[0],tier.id), prerequisite:row[0]==='dark_bishop'?'dark_mage':row[0]==='trickster'?'thief':null,
@@ -87,15 +91,17 @@
     magic:row[6], gender:row[7] || null, dlc:dlc.has(row[0]),
     movement:flying.has(row[0])?'飞行':cavalry.has(row[0])?'骑乘':'步行',
     tags:Object.freeze([...(cavalry.has(row[0])?['cavalry']:[]),...(flying.has(row[0])?['flying']:[]),...(armored.has(row[0])?['armor']:[])])
-  }))));
+  })));
+  const legacyById = new Map(definitions.map(item => [item.id, item]));
+  const items = Object.freeze(definitions.filter(item => !retiredIds.has(item.id)));
   const byId = new Map(items.map(item => [item.id, item]));
   const paths = Object.freeze({
-    tomori:'剑客 → 佣兵 / 盗贼 → 刀剑将领 / 暗杀者',
+    tomori:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
     anon:'战士 → 弓箭手 → 狙击手 → 弓骑士',
-    rana:'士兵 → 战马骑士 / 飞马骑士 → 圣骑士 / 飞龙骑士',
-    soyo:'修道士 → 术师 / 牧师 → 术士 / 主教 → 格莫瑞',
-    taki:'战士 → 土匪 → 勇士 → 飞龙将领',
-    xueyue:'剑客 → 佣兵 / 盗贼 → 刀剑将领 / 暗杀者',
+    rana:'士兵 → 天翼兵 → 圣飞马骑士',
+    soyo:'魔法师 → 术师 / 牧师 → 术士 / 主教 → 格莫瑞',
+    taki:'战士 → 土匪 → 要塞 → 飞龙将领',
+    xueyue:'剑客 → 佣兵 / 盗贼 → 剑圣 / 暗杀者',
     subaru:'术师 → 术士 / 主教 → 格莫瑞'
   });
   function apply(u,id){
@@ -111,25 +117,31 @@
   }
   function restore(u,s){
     u.certifiedClasses=[u.classId].filter(Boolean);
-    if(!s)return;
+    if(!s)return [];
     if(s.version!==1||!Array.isArray(s.certified)||new Set(s.certified).size!==s.certified.length)throw Error('存档职业资格无效');
-    if(!u.classId){if(s.id!==null||s.certified.length)throw Error('存档职业无效');return;}
+    if(!u.classId){if(s.id!==null||s.certified.length)throw Error('存档职业无效');return [];}
     // Authored enemy jobs do not use player certification level requirements.
     // Their identity remains locked to the mission template when loading.
     if(u.side==='enemy'){
       if(s.id!==u.classId||s.certified.length!==1||s.certified[0]!==u.classId)throw Error('存档敌方职业无效');
-      return;
+      return [];
     }
-    for(const id of s.certified){const job=byId.get(id);
+    for(const id of s.certified){const job=legacyById.get(id);
       if(!job||u.level<job.minLevel||job.gender&&job.gender!==u.gender||job.prerequisite&&!s.certified.includes(job.prerequisite))throw Error('存档职业资格无效');
     }
     if(!s.certified.includes(s.id))throw Error('存档职业资格缺失');
-    u.certifiedClasses=s.certified.slice();
+    const retired=s.certified.filter(id=>retiredIds.has(id));
+    const current=retiredIds.has(s.id)?u.classId:s.id;
+    u.certifiedClasses=s.certified.filter(id=>!retiredIds.has(id));
+    if(!u.certifiedClasses.includes(current))u.certifiedClasses.push(current);
     // Preserve the original weapon specialism for units that have never changed class.
-    if(s.id!==u.classId||s.certified.length>1)apply(u,s.id);
+    if(current!==u.classId||s.certified.length>1)apply(u,current);
+    return retired;
   }
   M.Classes = Object.freeze({tiers, items, paths,apply,restore,
     get:id => byId.get(id) || null,
+    retired:id => retiredIds.has(id) ? legacyById.get(id) : null,
+    forUnit:u => byId.get(u.classId) || (u.side==='enemy' ? legacyById.get(u.classId) : null) || null,
     query:tier => items.filter(item => !tier || item.tier === tier)
   });
 })(window);

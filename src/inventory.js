@@ -31,7 +31,7 @@
   weapons.unarmed=unarmed;
   function item(id){return specialItems.get(id)||E.get(id);}
   function make(id){if(!allowed.has(id))throw Error('该物品尚未开放配置');const e=item(id);return{id,uses:e.uses};}
-  function magicAllowed(u){return !u.classId||!!M.Classes?.get(u.classId)?.magic;}
+  function magicAllowed(u){return !u.classId||!!M.Classes?.forUnit(u)?.magic;}
   function canEquip(u,e){
     if(e?.kind!=='weapon')return e?.kind==='equipment';
     if(e.category==='gauntlet'&&(u.tags.includes('cavalry')||u.tags.includes('flying')))return false;
@@ -114,7 +114,7 @@
     if(!Array.isArray(stolen)||stolen.some(id=>!authoredDrops.includes(id))||new Set(stolen).size!==stolen.length)throw Error('存档偷窃记录无效');
     u.stolenDrops=stolen.slice();u.drops=authoredDrops.filter(id=>!stolen.includes(id));
     if(s.mageTrained!==undefined&&typeof s.mageTrained!=='boolean')throw Error('存档魔法训练无效');
-    u.mageTrained=!!s.mageTrained||u.id==='soyo'||!!M.Classes?.get(u.classId)?.magic;
+    u.mageTrained=!!s.mageTrained||u.id==='soyo'||!!M.Classes?.forUnit(u)?.magic;
     if(s.spellLearningVersion!==undefined&&![1,2,spellLearningVersion].includes(s.spellLearningVersion))throw Error('存档魔法学习版本无效');
     const personal=u.side!=='enemy'&&Magic.personalLearning[u.id];
     if(personal){u.learnedSpells=[];u.spellUses={};}
@@ -159,13 +159,16 @@
     }else u.equippedAccessory=u.equippedAccessory===i.id?null:i.id;sync(u);
   }
   function select(u,id){u.combatArtId=null;if(!options(u).includes(id))throw Error('攻击手段不可用');u.equippedWeapon=id;sync(u);}
+  function drainHealing(hp,maxHp,targetHp,damage){
+    return Math.min(maxHp-hp,Math.floor(Math.min(targetHp,damage)/2));
+  }
   function useEffects(a,b,s,damage,hit){
     if(!hit||!s)return 0;
     if(['defDown','spdDown','moveDown','silence'].includes(s.effect)&&!(s.effect!=='silence'&&M.Talents?.immune(b)))b.status[s.effect]=1;
-    const heal=s.effect==='drain'?Math.min(a.maxHp-a.hp,Math.floor(Math.min(b.hp,damage)/2)):0;
+    const heal=s.effect==='drain'?drainHealing(a.hp,a.maxHp,b.hp,damage):0;
     a.hp+=heal;return heal;
   }
-  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,useEffects,learn,magicAllowed,canEquip};
+  M.Inventory={MAX_SLOTS:5,weaponIds,accessoryIds,supplyIds,weapons,item,make,usable,options,withAttackWeapon,sync,init,consume,copy,pack,restore,validateBag,stock,equip,select,drainHealing,useEffects,learn,magicAllowed,canEquip};
 
   // Retain legacy product prices/limits for old saves and selling existing items.
   // The current campaign's buy shelves are selected below.

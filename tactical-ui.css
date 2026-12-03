@@ -346,9 +346,13 @@
 .forecast-health span,.forecast-health b {font-variant-numeric:tabular-nums;font-size:18px}
 .forecast-health b {color:var(--forecast-tone)}
 .forecast-health i {font-style:normal}
-.forecast-meter {position:relative;height:5px;background:#77748659}
-.forecast-meter :is(i,b) {position:absolute;inset:0 auto 0 0;background:#df9b74}
-.forecast-meter b {background:var(--forecast-tone)}
+.forecast-meter {position:relative;height:8px;overflow:hidden;background:#141420;border-radius:2px}
+.forecast-meter span {position:absolute;inset:0 auto 0 0}
+.forecast-meter-kept {background:#8cc9e7}
+.forecast-row[data-side=enemy] .forecast-meter-kept {background:#da507e}
+.forecast-meter-change {box-shadow:inset 1px 0 #16131f}
+.forecast-meter-change.is-loss {background:repeating-linear-gradient(135deg,#ffdf77 0 3px,#563943 3px 5px)}
+.forecast-meter-change.is-gain {background:#a1efa9}
 .forecast-sequence {min-width:0;align-self:center}
 .forecast-sequence ol {margin:0;padding:0;list-style:none;max-height:154px;overflow:auto;scrollbar-width:thin}
 .forecast-table-head,.forecast-step {
@@ -361,6 +365,7 @@
 .forecast-step[data-side=enemy] {border-left-color:#df91a4;background:#aa51601a}
 .forecast-step[data-omitted=true] {opacity:.55}
 .game-shell .context-text .forecast-step strong {color:#ffc897;font-size:15px}
+.forecast-step .forecast-drain {margin-left:4px;color:#a1efa9;font-size:13px;font-weight:700;white-space:nowrap}
 .forecast-step small {color:#f2d5ac;white-space:nowrap}
 .forecast-index {text-align:center;color:#c9b9aa}
 .forecast-assumption {margin:3px 4px;color:#dfcfb9;font-size:10px}

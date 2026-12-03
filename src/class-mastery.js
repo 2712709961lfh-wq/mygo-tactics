@@ -75,13 +75,20 @@
     const full=u.hp===u.maxHp;sync(u);if(full)u.hp=u.maxHp;
   }
   function pack(u){return {version:1,starterVersion:1,xp:{...u.classXp},equipped:(u.masteryEquipped||[]).slice()};}
-  function restore(u,s,fullHp=false){
+  function restore(u,s,fullHp=false,retiredClasses=[]){
     if(s===undefined){u.classXp={};u.masteryEquipped=starter(u)?['hp5']:[];sync(u);if(fullHp)u.hp=u.maxHp;return;}
     if(!s||s.version!==1||s.starterVersion!==undefined&&s.starterVersion!==1||!s.xp||typeof s.xp!=='object'||Array.isArray(s.xp)||!Array.isArray(s.equipped)||s.equipped.length>5||new Set(s.equipped).size!==s.equipped.length)throw Error('存档职业专精数据无效');
-    for(const [id,xp] of Object.entries(s.xp))if(!get(id)||!(u.certifiedClasses||[]).includes(id)||!Number.isInteger(xp)||xp<0||xp>get(id).required||u.side==='enemy'&&xp)throw Error('存档职业经验无效');
-    u.classXp={...s.xp};const known=learned(u);
-    if(s.equipped.some(id=>!abilities[id]||!known.includes(id)))throw Error('存档专精技能未习得');
-    u.masteryEquipped=s.equipped.slice();
+    const oldRewards=[];
+    for(const [id,xp] of Object.entries(s.xp)){
+      const retired=M.Classes.retired(id),required=get(id)?.required||(id==='dancer'?150:retired?.tier==='intermediate'?100:retired?.tier==='advanced'?150:0);
+      if(!required||!(retired?retiredClasses:(u.certifiedClasses||[])).includes(id)||!Number.isInteger(xp)||xp<0||xp>required||u.side==='enemy'&&xp)throw Error('存档职业经验无效');
+      if(retired&&xp===required)oldRewards.push(...rows[id]);
+    }
+    u.classXp=Object.fromEntries(Object.entries(s.xp).filter(([id])=>get(id)));const known=learned(u);
+    if(s.equipped.some(id=>!abilities[id]||!known.includes(id)&&!oldRewards.includes(id)))throw Error('存档专精技能未习得');
+    // Retired rewards are validated before removal. Never transfer their XP or
+    // invent mastery in the character's fallback class.
+    u.masteryEquipped=s.equipped.filter(id=>known.includes(id));
     // Grant the new starting skill once; keep prior deliberate removal when the
     // old save had already mastered Commoner/Noble, and never evict another skill.
     const previouslyLearned=['commoner','noble'].some(id=>(s.xp[id]||0)>=get(id).required);

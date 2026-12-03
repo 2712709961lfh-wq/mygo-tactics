@@ -417,5 +417,67 @@ try{for(const name of ['index.html','standalone.html']){
  await growth.getByRole('button',{name:'继续'}).click();
  await page.waitForFunction(()=>!MYGO_UI.busy&&MYGO_UI.dom.overlayRoot.hidden);
 
+ await page.setViewportSize({width:1360,height:768});
+ await page.evaluate(()=>{
+   const ui=MYGO_UI,game=new MyGO.Game({seed:42,stage:1});
+   ui.loadSnapshot({snapshot:game.serialize(),savedAt:new Date().toISOString()});
+   const caster=ui.game.getUnit('soyo'),target=ui.game.getUnit('shadow_axe');
+   Object.assign(caster,{x:7,y:13,hp:9,mag:17,spd:0});
+   Object.assign(target,{x:9,y:13,hp:31,maxHp:31,spd:0,res:1});
+   caster.learnedSpells.push('nosferatu');
+   caster.spellUses.nosferatu=8;
+   ui.renderer.snapUnit(caster);
+   ui.renderer.snapUnit(target);
+   ui.selectUnit(caster);
+   ui.enterActionMode();
+   ui.enterAttackMode('nosferatu');
+   ui.showHoverForecast(target);
+ });
+ const casterRow=page.locator('.forecast-row[data-side="player"]');
+ const targetRow=page.locator('.forecast-row[data-side="enemy"]');
+ await casterRow.waitFor();
+ const prediction=await page.evaluate(()=>{
+   const ui=MYGO_UI,caster=ui.getAttackUnit(),target=ui.game.getUnit('shadow_axe');
+   const plan=ui.game.previewCombat(caster,target);
+   const heal=Math.min(caster.maxHp-caster.hp,Math.floor(plan.damage/2));
+   return {heal,casterHp:caster.hp+heal,targetHp:target.hp-plan.damage};
+ });
+ assert(prediction.heal>0&&prediction.targetHp>0);
+ const drainStep=page.locator('.forecast-step[data-side="player"] .forecast-drain');
+ assert.equal(await drainStep.innerText(),'＋'+prediction.heal);
+ assert.equal(await drainStep.evaluate(value=>getComputedStyle(value).color),'rgb(161, 239, 169)');
+ assert.equal(await casterRow.locator('.forecast-drain').count(),0);
+ assert.equal(await casterRow.locator('[data-projected-hp]').innerText(),String(prediction.casterHp));
+ assert.equal(await targetRow.locator('[data-projected-hp]').innerText(),String(prediction.targetHp));
+ assert(await casterRow.locator('.forecast-meter-change.is-gain').isVisible());
+ assert(await targetRow.locator('.forecast-meter-change.is-loss').evaluate(segment=>
+   getComputedStyle(segment).backgroundImage.includes('repeating-linear-gradient')&&
+   getComputedStyle(segment.previousElementSibling).backgroundColor==='rgb(218, 80, 126)'));
+ assert.deepEqual(await page.evaluate(()=>{
+   const g=MYGO_UI.game;
+   return [g.getUnit('soyo').hp,g.getUnit('shadow_axe').hp,g.getUnit('soyo').spellUses.nosferatu];
+ }),[9,31,8]);
+ await preview('drain-forecast');
+ await page.evaluate(()=>{
+   const ui=MYGO_UI,caster=ui.game.getUnit('soyo'),target=ui.game.getUnit('shadow_axe');
+   caster.hp=caster.maxHp-1;target.hp=5;
+   ui.showHoverForecast(target);
+ });
+ assert.equal(await drainStep.innerText(),'＋1');
+ assert.equal(await targetRow.locator('[data-projected-hp]').innerText(),'0');
+ await page.evaluate(()=>{
+   const ui=MYGO_UI,caster=ui.game.getUnit('soyo'),target=ui.game.getUnit('shadow_axe');
+   caster.hp=9;
+   ui.showHoverForecast(target);
+ });
+ assert.equal(await drainStep.innerText(),'＋2');
+ assert.equal(await casterRow.locator('[data-projected-hp]').innerText(),'11');
+ await page.evaluate(()=>{
+   const ui=MYGO_UI,caster=ui.game.getUnit('soyo'),target=ui.game.getUnit('shadow_axe');
+   caster.hp=caster.maxHp;
+   ui.showHoverForecast(target);
+ });
+ assert.equal(await drainStep.count(),0);
+
  assert.deepEqual(errors,[]);console.log(name+': movement hit testing, path preview, weapons, targeting, warp, undo, zoom, portrait, status and console passed');await page.close();
 }}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

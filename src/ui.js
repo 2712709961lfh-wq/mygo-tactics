@@ -1402,6 +1402,9 @@
       const units = new Map([[active.id,active],[target.id,target]]);
       const hp = new Map([[active.id,active.hp],[target.id,target.hp]]);
       const attempts = new Map([[active.id,0],[target.id,0]]);
+      const drain = new Set([active,target]
+        .filter(unit => MyGO.Magic.get(unit.weapon.id)?.effect === 'drain')
+        .map(unit => unit.id));
       const stepNames = { attack:'首击', counter:'反击', followup:'追击', combo:'连击', 'combat-art':'战技连击' };
       let stopped = false;
       const steps = preview.order.map((strike,index) => {
@@ -1410,17 +1413,27 @@
         const receiver = units.get(strike.defenderId);
         const conditional = !!strike.resourceConditional;
         const omitted = stopped;
+        let healed = 0;
         if (!omitted && !conditional) {
           attempts.set(strike.attackerId,attempts.get(strike.attackerId)+1);
           if (stats.hit > 0) {
+            const receiverHp = hp.get(receiver.id);
+            const dealerId = strike.attackerId;
+            if (drain.has(dealerId)) {
+              const dealerHp = hp.get(dealerId);
+              healed = MyGO.Inventory.drainHealing(dealerHp,units.get(dealerId).maxHp,receiverHp,strike.damage);
+              hp.set(dealerId,dealerHp+healed);
+            }
             const floor = receiver.hpFloor || 0;
-            hp.set(receiver.id,Math.max(floor,hp.get(receiver.id)-strike.damage));
+            hp.set(receiver.id,Math.max(floor,receiverHp-strike.damage));
             stopped = strike.damage > 0 && hp.get(receiver.id) === floor;
           }
         }
         return '<li class="forecast-step" data-side="' + (initiates?'player':'enemy') + '" data-damage="' + strike.damage +
           '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
-          (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] + (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
+          (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] +
+          (healed > 0 ? ' <span class="forecast-drain" title="吸取回复">＋' + healed + '</span>' : '') +
+          (omitted?' <small>中止</small>':conditional?' <small>有条件</small>':'') +
           '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
       }).join('');
       const canSwitch = this.forecastWeapons(target).length > 1;
@@ -1431,6 +1444,8 @@
           unit.inventory?.filter(item => item.id === weapon.id).reduce((total,item) => total + item.uses,0);
         const spent = unit.trainingPractice ? 0 : art && attempts.get(unit.id) ? art.cost : attempts.get(unit.id);
         const after = hp.get(unit.id);
+        const delta = after-unit.hp;
+        const retained = Math.min(unit.hp,after);
         const percent = value => 100 * value / Math.max(1,unit.maxHp);
         const switcher = (direction, label, glyph) => '<button type="button" class="forecast-switch" data-forecast-switch="' +
           direction + '" aria-label="' + label + '" title="' + label + '">' + glyph + '</button>';
@@ -1444,7 +1459,9 @@
             ' <b>' + left + ' → ' + Math.max(0,left-spent) + '</b></p>' : !stats ?
             '<p class="no-counter">无法反击 · ' + esc(preview.counterReason) + '</p>' : '') +
           '<div class="forecast-health">HP <span>' + unit.hp + '</span><i aria-hidden="true">→</i><b data-projected-hp="' + after + '">' + after + '</b></div>' +
-          '<div class="forecast-meter" aria-hidden="true"><i style="width:' + percent(unit.hp) + '%"></i><b style="width:' + percent(after) + '%"></b></div></section>';
+          '<div class="forecast-meter" aria-hidden="true"><span class="forecast-meter-kept" style="width:' + percent(retained) + '%"></span>' +
+          (delta ? '<span class="forecast-meter-change ' + (delta < 0 ? 'is-loss' : 'is-gain') + '" style="left:' +
+            percent(retained) + '%;width:' + percent(Math.abs(delta)) + '%"></span>' : '') + '</div></section>';
       };
       this.dom.contextText.innerHTML = '<div class="combat-forecast">' + row(active,'player',preview) +
         '<section class="forecast-sequence" aria-label="交战顺序"><div class="forecast-table-head"><span></span><span>出手顺序</span><span>伤害</span><span>命中</span><span>暴击</span></div>' +

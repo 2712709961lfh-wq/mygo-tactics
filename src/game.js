@@ -71,7 +71,7 @@
   }
 
   function createUnit(template) {
-    const job = template.classId ? MyGO.Classes.get(template.classId) : null;
+    const job = template.classId ? MyGO.Classes.forUnit(template) : null;
     if (template.classId && !job) throw new Error('未知职业：' + template.classId);
     const unit = {
       id: template.id,
@@ -264,8 +264,8 @@
         // ally again. Keep the progression exported while they were a player.
         if(u&&u.side!=='enemy'){
           MyGO.Growth.restore(u,saved.growth,true);
-          MyGO.Classes.restore(u,saved.classState);
-          MyGO.Mastery?.restore(u,saved.classMastery,true);
+          const retired=MyGO.Classes.restore(u,saved.classState);
+          MyGO.Mastery?.restore(u,saved.classMastery,true,retired);
           MyGO.Inventory.restore(u,saved,true);
         }
       }
@@ -534,7 +534,7 @@
       const mission=missionForStage(this.stage),templates=mission.enemies.concat(this.stage===6?mission.summonTemplates:[]);
       for(const u of units.filter(u=>u.side==='enemy')){
         const base=templates.find(t=>t.id===u.id)||(this.stage===13?C.STAGE_SCHOOL.templateForId(u.id):null),ratio=u.hp/u.maxHp;
-        const job=base.classId?MyGO.Classes.get(base.classId):null;
+        const job=base.classId?MyGO.Classes.forUnit(base):null;
         u.level=base.level;
         for(const key of ['maxHp','str','mag','dex','spd','lck','def','res'])u[key]=base[key]||0;
         u.move=job?job.move:base.move;
@@ -1469,6 +1469,7 @@
       }
       const byId = new Map(fresh.map((u) => [u.id, u]));
       const seen = new Set();
+      const migratedClassPositions=[];
 
       const legacyBoss = this.stage === 1 && !snapshot.units.some(u => u.id === 'xueyue');
       for (const entry of snapshot.units) {
@@ -1497,9 +1498,12 @@
             if(unit.level===MyGO.Growth.MAX_LEVEL)unit.exp=0;
           }else if(unit.level<C.NIJIKA.level)throw Error('虹夏存档等级无效');
         }else MyGO.Growth.restore(unit,saved.growth);
-        MyGO.Classes.restore(unit,saved.classState);
-        MyGO.Mastery?.restore(unit,saved.classMastery);
-        if(!Number.isFinite(Grid.movementCost(this.map,unit,saved.x,saved.y)))throw Error('存档停留在阻挡地形');
+        const retired=MyGO.Classes.restore(unit,saved.classState);
+        MyGO.Mastery?.restore(unit,saved.classMastery,false,retired);
+        if(!Number.isFinite(Grid.movementCost(this.map,unit,saved.x,saved.y))){
+          if(unit.side!=='enemy'&&retired.includes(saved.classState?.id))migratedClassPositions.push(unit);
+          else throw Error('存档停留在阻挡地形');
+        }
         unit.hp = Math.max(0, Math.min(unit.maxHp, Number(saved.hp) || 0));
         if([9,10].includes(this.stage)){
           const mission=missionForStage(this.stage),legacyMax=mission.legacyMaxHp[saved.id];
@@ -1527,6 +1531,18 @@
       }
 
       if(hasGrowth&&fresh.some(u=>MyGO.GrowthData.personal[u.id]&&!seen.has(u.id)))throw Error('存档缺少同伴数据，请读取其他存档或备份');
+      // A retired flying class may have saved over water. Restore everyone
+      // first, then place only affected companions on the nearest free land.
+      for(const unit of migratedClassPositions){
+        const cells=[];
+        for(let y=0;y<this.map.rows;y++)for(let x=0;x<this.map.cols;x++){
+          if(Number.isFinite(Grid.movementCost(this.map,unit,x,y))&&!fresh.some(other=>other!==unit&&!other.dead&&!other.escaped&&other.x===x&&other.y===y))
+            cells.push({x,y,d:Grid.manhattan(unit,{x,y})});
+        }
+        cells.sort((a,b)=>a.d-b.d);
+        if(!cells.length)throw Error('旧职业迁移没有可用站位');
+        unit.x=cells[0].x;unit.y=cells[0].y;
+      }
       if(this.stage===6){
         const boss=fresh.find(u=>u.id==='masked_stranger');
         if(boss.dead||boss.hp<1||(this.maskEscaped||this.maskRetreatPending)&&boss.hp!==1)throw Error('存档面具人生命无效');

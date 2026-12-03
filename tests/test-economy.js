@@ -91,19 +91,19 @@ test('普通职业只要求等级与对应证，不检查技能；成功消耗�
   assert(!g.convoy.some(i=>i.id==='intermediate_seal'));assert(u.certifiedClasses.includes('mercenary'));assert.notDeepEqual(plain(M.Growth.rates(u)),plain(before));
 });
 test('已取得资格可免费回切，跨章和新存档保存职业移动武器资格与成长',()=>{
-  const g=new M.Game(),u=g.getUnit('rana');level(u,10);g.convoy.push(I.make('intermediate_seal'));g.reclassUnit(u,'cavalier');
-  assert(u.tags.includes('cavalry'));assert.equal(u.move,7);u.acted=false;g.reclassUnit(u,'soldier');u.acted=false;g.reclassUnit(u,'cavalier');
-  const h=new M.Game();h.restore(g.serialize());assert.equal(h.getUnit('rana').classId,'cavalier');assert.equal(h.getUnit('rana').move,7);
-  const next=new M.Game({stage:2,loadout:g.exportLoadout()});assert.equal(next.getUnit('rana').classId,'cavalier');assert.equal(next.getUnit('rana').level,10);
+  const g=new M.Game(),u=g.getUnit('rana');level(u,10);g.convoy.push(I.make('intermediate_seal'));g.reclassUnit(u,'pegasus_knight');
+  assert(u.tags.includes('flying'));assert.equal(u.move,6);u.acted=false;g.reclassUnit(u,'soldier');u.acted=false;g.reclassUnit(u,'pegasus_knight');
+  const h=new M.Game();h.restore(g.serialize());assert.equal(h.getUnit('rana').classId,'pegasus_knight');assert.equal(h.getUnit('rana').move,6);
+  const next=new M.Game({stage:2,loadout:g.exportLoadout()});assert.equal(next.getUnit('rana').classId,'pegasus_knight');assert.equal(next.getUnit('rana').level,10);
 });
 test('保留性别与专用证件、前置资格；失败不消耗任何证件',()=>{
   const g=new M.Game(),u=g.getUnit('tomori');level(u,30);g.convoy.push(...['intermediate_seal','master_seal','dark_seal','abyssian_seal'].map(I.make));
-  unchanged(g,()=>g.reclassUnit(u,'grappler'),/男性/);unchanged(g,()=>g.reclassUnit(u,'dark_bishop'),/男性/);
-  unchanged(g,()=>g.reclassUnit(u,'dancer'),/舞者转职证/);unchanged(g,()=>g.reclassUnit(u,'trickster'),/盗贼/);
+  unchanged(g,()=>g.reclassUnit(u,'grappler'),/男性/);unchanged(g,()=>g.reclassUnit(u,'dark_bishop'),/不能转/);
+  unchanged(g,()=>g.reclassUnit(u,'dancer'),/不能转/);unchanged(g,()=>g.reclassUnit(u,'trickster'),/盗贼/);
   g.reclassUnit(u,'thief');u.acted=false;g.reclassUnit(u,'trickster');assert.equal(u.classId,'trickster');assert(!g.convoy.some(i=>i.id==='abyssian_seal'));
 });
-test('舞者等级加舞者证，DLC最上级需30级和地下证',()=>{
-  const g=new M.Game(),u=g.getUnit('soyo');level(u,10);g.convoy.push(I.make('dancer_seal'));g.reclassUnit(u,'dancer');assert.equal(u.move,6);
+test('天翼兵需中级证，DLC最上级仍需30级和地下证',()=>{
+  const g=new M.Game(),u=g.getUnit('soyo');level(u,10);g.convoy.push(I.make('intermediate_seal'));g.reclassUnit(u,'pegasus_knight');assert.equal(u.move,6);
   u.acted=false;g.convoy.push(I.make('abyssian_seal'));unchanged(g,()=>g.reclassUnit(u,'dark_flier'),/Lv.30/);level(u,30);g.reclassUnit(u,'dark_flier');assert(u.tags.includes('flying'));
 });
 test('升级按阈值逐步学习，初始只火焰圣疗，报告列出新魔法且满次数',()=>{

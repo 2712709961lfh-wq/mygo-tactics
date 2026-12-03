@@ -566,6 +566,7 @@
   }
 };
   for(const p of Object.values(personal)){Object.freeze(p.rates);Object.freeze(p);}
+  for(const id of Object.keys(classRates))if(!M.Classes.get(id))delete classRates[id];
   for(const rates of Object.values(classRates))Object.freeze(rates);
   M.GrowthData=Object.freeze({personal:Object.freeze(personal),classes:Object.freeze(classRates),
     keys:Object.freeze(['maxHp','str','mag','dex','spd','lck','def','res']),
