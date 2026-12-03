@@ -29,7 +29,7 @@
   for (const name of ['sword', 'axe', 'lance', 'spark']) track(name, 24);
   for (const element of elements) track('bolt_' + element, 24);
   for (const element of elements) track('hit_' + element, 24);
-  for (const name of ['dust', 'crit', 'arrow', 'gauntlet']) track(name, 24);
+  for (const name of ['dust', 'crit', 'arrow', 'gauntlet', 'drain_ring', 'drain_flow', 'drain_heal']) track(name, 24);
   Object.freeze(tracks);
 
   function load() {
@@ -62,6 +62,9 @@
     return true;
   }
   const elementOf = unit => elements.includes(unit?.weapon?.element) ? unit.weapon.element : 'arcane';
+  const isDrain = unit => unit?.weapon?.type === 'tome' &&
+    (unit.weapon.id === 'nosferatu' || M.Magic?.get?.(unit.weapon.id)?.effect === 'drain');
+  const DRAIN_HEAL_T = .80;
   const colors = {
     fire: ['#fff5bd', '#ff972e', '#e83b17'], ice: ['#f3ffff', '#89e6ff', '#268ddd'],
     wind: ['#ecffdb', '#83eeaf', '#19957a'], thunder: ['#ffffdb', '#ffe671', '#d58c25'],
@@ -147,6 +150,8 @@
     return true;
   }
   function magic(ctx, unit, t, ax, ay, dx, dy) {
+    // Nosferatu manifests on the target; it never launches an outgoing orb.
+    if (isDrain(unit)) return true;
     if (!atlas) return false;
     const element = elementOf(unit), handX = ax + 34, handY = ay - 66;
     if (t >= .25 && t < .46) {
@@ -168,6 +173,7 @@
     return true;
   }
   function impact(ctx, unit, result, kind, x, y, age) {
+    if (kind === 'tome' && isDrain(unit)) return true;
     if (!atlas || !['sword', 'axe', 'lance', 'bow', 'gauntlet', 'tome'].includes(kind)) return false;
     if (!result.hit || age < 0) return true;
     const scale = result.crit ? 1.22 : 1;
@@ -195,5 +201,90 @@
     if (result.crit) clip(ctx, 'crit', age / 480, x, y, 180, 180, 0, .85);
     return true;
   }
-  M.CombatVfx = {load, weapon, arrow, magic, impact, frameAt, tracks, elementOf, get ready() { return !!atlas; }};
+  function drain(ctx, unit, result, t, ax, ay, dx, dy) {
+    if (!isDrain(unit)) return false;
+    if (!Number.isFinite(t) || t < .28 || t >= 1) return true;
+    const tx = dx, ty = dy - 58, cx = ax + 3, cy = ay - 48;
+    const landed = !!result.hit && result.finalDamage > 0;
+    // The golden, upright PixelFX rune seals the target during the cast. A miss
+    // only dissipates the seal: no return flow, healing wash or recovery number.
+    const sealEnd = landed ? .80 : .65;
+    if (t < sealEnd) {
+      const charge = Math.min(1, (t - .28) / .30);
+      const release = Math.max(0, (t - .58) / (sealEnd - .58));
+      const size = (72 + charge * 72) * (1 - release * .6);
+      const alpha = Math.min(1, charge * 2) * (1 - release);
+      clip(ctx, 'drain_ring', Math.min(.98, (t - .28) / .52), tx, ty, size, size, 0, alpha);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= alpha;
+      ctx.strokeStyle = '#ffe8a0'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(tx, ty, size * .29, size * .31, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#e6b84f'; ctx.lineWidth = .8;
+      ctx.beginPath(); ctx.ellipse(tx, ty, size * .33, size * .35, 0, t * 5, t * 5 + Math.PI * 1.6); ctx.stroke();
+      ctx.restore();
+    }
+    if (!landed) return true;
+    if (t >= .58 && t < .83) {
+      const p = (t - .58) / .25;
+      // PixelFX's life-steal points are x=104 (victim) and x=1 (caster).
+      // Fit them to the current actors rather than assuming one screen distance.
+      clip(ctx, 'drain_flow', p, (tx + cx) / 2, (ty + cy) / 2,
+        Math.abs(tx - cx) * 208 / 103, 160, 0, .8);
+      if (result.crit) clip(ctx, 'crit', (t - .58) / .14, tx, ty, 124, 124, 0, .6);
+    }
+    if (t >= .60 && t < DRAIN_HEAL_T) {
+      const p = (t - .60) / (DRAIN_HEAL_T - .60), head = p * p * (3 - 2 * p);
+      const at = q => [tx + (cx - tx) * q, ty + (cy - ty) * q - Math.sin(q * Math.PI) * 12];
+      const tail = Math.max(0, head - .48), [hx, hy] = at(head), [bx, by] = at(tail);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= Math.min(1, p * 10, (1 - p) * 10);
+      const glow = ctx.createLinearGradient(bx, by, hx, hy);
+      glow.addColorStop(0, '#c28b2d00'); glow.addColorStop(.45, '#e8ba5266');
+      glow.addColorStop(.85, '#ffe8a0cc'); glow.addColorStop(1, '#fff8da');
+      ctx.strokeStyle = glow; ctx.lineCap = 'round';
+      for (const width of [7, 2]) {
+        ctx.lineWidth = width; ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const [x, y] = at(tail + (head - tail) * i / 24);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // Hollow pulses travel from the victim towards the caster, making the
+      // direction readable even on frames without a strong particle streak.
+      for (let i = 0; i < 3; i++) {
+        const q = head - i * .12;
+        if (q < 0) continue;
+        const [x, y] = at(q);
+        ctx.strokeStyle = i ? '#f6cf72aa' : '#fff2b4'; ctx.lineWidth = i ? 1 : 1.6;
+        ctx.beginPath(); ctx.ellipse(x, y, 3.5 + i, 11 - i * 2, -.12, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (t >= DRAIN_HEAL_T) {
+      const p = (t - DRAIN_HEAL_T) / (1 - DRAIN_HEAL_T);
+      const fade = Math.min(1, p * 14, (1 - p) * 5);
+      clip(ctx, 'drain_heal', p, cx, ay - 36, 164, 164, 0, fade);
+      // Extra soft green light also supplies the fallback if the atlas fails.
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fade;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 48);
+      g.addColorStop(0, '#c4ffdc66'); g.addColorStop(.45, '#62eaa644'); g.addColorStop(1, '#29ab7100');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, cy, 37, 48, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const rise = (p + i * .17) % 1, x = cx + Math.sin(i * 2.4 + p * 5) * 25;
+        const y = ay - 10 - rise * 88;
+        ctx.fillStyle = '#b1ffcf'; ctx.fillRect(x - 4, y - 1, 8, 2); ctx.fillRect(x - 1, y - 4, 2, 8);
+      }
+      ctx.restore();
+      if (result.healed > 0) {
+        ctx.save(); ctx.globalAlpha *= Math.min(1, p * 10, (1 - p) * 6);
+        ctx.textAlign = 'center'; ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+        ctx.lineWidth = 4; ctx.strokeStyle = '#08251e'; ctx.fillStyle = '#a5ffbf';
+        const label = '+' + result.healed, y = ay - 106 - p * 15;
+        ctx.strokeText(label, cx, y); ctx.fillText(label, cx, y); ctx.restore();
+      }
+    }
+    return true;
+  }
+  M.CombatVfx = {load, weapon, arrow, magic, impact, drain, isDrain, DRAIN_HEAL_T,
+    frameAt, tracks, elementOf, get ready() { return !!atlas; }};
 })(window);

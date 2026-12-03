@@ -175,7 +175,8 @@
         if (opt.action !== 'attack2') this.xueyueAttackCount = (this.xueyueAttackCount || 0) + 1;
       }
       this.palette = paletteFor(attacker.weapon);
-      this.duration = result.crit ? 2100 : 1800;
+      this.duration = MyGO.CombatVfx?.isDrain(attacker) ? (result.crit ? 2500 : 2300)
+        : result.crit ? 2100 : 1800;
       this.impactAt = this.duration * IMPACT_T;
       this.impacted = false;
       this.particles = [];
@@ -382,6 +383,12 @@
       const t = elapsed / this.duration;
       const impactAge = elapsed - this.impactAt;
       const hit = r.hit;
+      // Display the locked strike's drain recovery when the return beam lands.
+      // Only the HUD changes; the exchange still commits through Game.applyCombat.
+      if (MyGO.CombatVfx?.isDrain(this.attacker) && hit && r.healed > 0 &&
+        t >= MyGO.CombatVfx.DRAIN_HEAL_T) {
+        this._setHp('atk', Math.min(this.attacker.maxHp, this.attacker.hp + r.healed), this.attacker.maxHp, 0);
+      }
 
       ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       ctx.clearRect(0, 0, W, H);
@@ -782,6 +789,7 @@
 
       // 按武器类型绘制攻击动作与飞行道具。
       this._drawWeaponFx(ctx, kind, t, atkX, atkY, defX, feetY);
+      MyGO.CombatVfx?.drain(ctx, a, r, t, atkX, atkY, defX, feetY);
 
       // 命中特效 / 伤害数字。
       if (impactAge >= 0 && impactAge < 1000) {
@@ -1266,6 +1274,7 @@
 
     _spawnParticles(hit, crit) {
       if (!hit) return;
+      if (MyGO.CombatVfx?.isDrain(this.attacker)) return;
       const kind = this.attacker.weapon.type;
       if (MyGO.CombatVfx?.ready && ['sword', 'axe', 'lance', 'tome'].includes(kind)) return;
       const pal = this.palette || ELEMENT_PALETTES.arcane;

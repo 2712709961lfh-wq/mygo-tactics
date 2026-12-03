@@ -6,7 +6,7 @@
   "cell": 128,
   "columns": 24,
   "width": 3072,
-  "height": 2816,
+  "height": 3200,
   "tracks": {
     "sword": {
       "row": 0,
@@ -95,10 +95,23 @@
     "gauntlet": {
       "row": 21,
       "count": 24
+    },
+    "drain_ring": {
+      "row": 22,
+      "count": 24
+    },
+    "drain_flow": {
+      "row": 23,
+      "count": 24
+    },
+    "drain_heal": {
+      "row": 24,
+      "count": 24
     }
   },
   "inputs": {
     ".gitattributes": "1fbacc2e1d5ecfb7de4a9dcbc1e860672e4ad0dca4d5f6f03a88a7e48a3a12f0",
+    "adapted/drain-ring.js": "a0226f363ce5aeb1da6d9f8812764578c0ba068067757f995727752a325ff657",
     "LICENSE": "0a77565a50c3462831244452f129c38d2adc4fd07897cbeba8adc943f958604e",
     "NOTICE.md": "d12932473f98b1a3f0b5820ae23d568b52e39294ba7c2d60c0649a93a808af3b",
     "package.json": "8dda084bce9feb34877ed5237c8356cd6b41c10a502dcd4fe389a78fcbc95c47",
@@ -118,6 +131,7 @@
     "src/core/shapes.js": "3e28f77e25b3083949f083c74304ead6826b7b1da20a658ccb114ab531fc8898",
     "src/core/sim.js": "517febe05b72de9d07e3596c019b9bb01e1f97a74089a30fa80e9e98849ba4b0",
     "src/fx/arcane/mana-burst.js": "5e13cd03df803020cdae40c62b9113548d41ca1a1c268c6221616413840b06ee",
+    "src/fx/arcane/rune-circle.js": "30ba86abbcc1e2bb2a35b94acb0e4f2830a1fe0b22b663ec9961a1e8bfceb062",
     "src/fx/arcane/_lib.js": "08615fc869f6b6a171f630fdccc42696cb14639ec7ccb93bc350130549bcf37a",
     "src/fx/explosions/dirt-explosion.js": "69ee4892a7eeb6ec436c045c296a25ad4f92ea5ca19f66ac711a7322199fb35d",
     "src/fx/explosions/plasma-explosion.js": "28856fa225a4259423721458785ab5305785ae283da6d94f78cc6b2eae3dd771",
@@ -125,6 +139,7 @@
     "src/fx/explosions/_lib.js": "3571c77ac617a36b6dd1c4c3b6f4c157dc317ca0033139fe460a737b004d936c",
     "src/fx/fire/fireball.js": "22b286d2632742216940e775a931a91d3bbe3ef914bc150b70b041dbe5e02bb4",
     "src/fx/fire/_lib.js": "ffa1d5e92b65c7bbac94baa63a0f1dff9feb249c084552ed149876bcf42191da",
+    "src/fx/holy/heal-aoe.js": "f9e9d5523abdff4a003d6661a2bcbca7432897018592b5c86a3c72efea8d6c3a",
     "src/fx/holy/smite.js": "f0958ff226cb9114de31722b917c50867f715b9029f210c251186565895ea69b",
     "src/fx/holy/_lib.js": "6768e3763ff7c5d5294308cb92137319a979ff365881dc3b101f3f2a01e6ec27",
     "src/fx/ice/snowflake-burst.js": "7a7820355463f86b0d77e9a60fa52006fb75e994de4d8b0d647c542ce653216c",
@@ -137,6 +152,7 @@
     "src/fx/projectiles/arrow.js": "eea09af0fcda7a753fb3601095214b4d763e279996dc1e5941322a17614d09b3",
     "src/fx/projectiles/_lib.js": "d1211e9dc805ba6e9c0d5545bb487129305fb578bb3f3d834ae021b03a91b2e6",
     "src/fx/shadow/dark-explosion.js": "23b5383cd80b07053ec88649d4eb7d8bc6cc2b63c51ba17d79c3181b045e29aa",
+    "src/fx/shadow/life-steal.js": "64454a5b0352754a11c27d9932ad1f4eda713ac71e938cecc0f6bce554fb8ece",
     "src/fx/shadow/_lib.js": "ed341e0aa203e465fd3a7ada6faefc9aefbb161eac8bf836514bb6c12e79f7a0",
     "tools/lib/png.mjs": "19da8ce363e7a4722fa49f06dd9066e07e83262c24da14a496b39a793111ed7c"
   },
@@ -567,6 +583,92 @@
       "view": 128,
       "options": {
         "warm": "#ffc0a2"
+      },
+      "tail": true
+    },
+    {
+      "name": "drain_ring",
+      "id": "@adapted/drain-ring",
+      "start": 0,
+      "end": 3.9,
+      "center": [
+        0,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#4b3346",
+          "#816044",
+          "#b28c52",
+          "#d8b96e",
+          "#f5d994",
+          "#fff0c7",
+          "#ffffe7",
+          "#ffffff"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "drain_flow",
+      "id": "shadow/life-steal",
+      "start": 0.025,
+      "end": 1.65,
+      "center": [
+        52.5,
+        -22
+      ],
+      "view": 208,
+      "options": {
+        "palette": [
+          "#4b3346",
+          "#816044",
+          "#b28c52",
+          "#d8b96e",
+          "#f5d994",
+          "#fff0c7",
+          "#ffffe7",
+          "#ffffff"
+        ],
+        "dark": "#95722c",
+        "actor": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "pixels": [],
+          "mask": {
+            "w": 0,
+            "h": 0,
+            "data": []
+          }
+        }
+      },
+      "tail": true
+    },
+    {
+      "name": "drain_heal",
+      "id": "holy/heal-aoe",
+      "start": 0.32,
+      "end": 2.25,
+      "center": [
+        0,
+        -22
+      ],
+      "view": 128,
+      "options": {
+        "reach": 36,
+        "palette": [
+          "#103c2e",
+          "#186442",
+          "#299f62",
+          "#43ce79",
+          "#73f3a1",
+          "#b2ffd0",
+          "#e3fff0",
+          "#ffffff"
+        ]
       },
       "tail": true
     }

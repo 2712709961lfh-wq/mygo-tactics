@@ -10,7 +10,7 @@ function setup(fail=false,embedded=false) {
   const scope={window:w,Image,Math:safeMath,console};vm.createContext(scope);vm.runInContext(source,scope);
   vm.runInContext(fs.readFileSync(path.join(root,'src/battle.js'),'utf8'),scope);
   const calls=[],ctx={globalAlpha:1};
-  for(const name of ['save','restore','translate','rotate','strokeText','fillText','beginPath','arc','ellipse','stroke','fill','fillRect'])ctx[name]=(...args)=>calls.push([name,...args]);
+  for(const name of ['save','restore','translate','rotate','strokeText','fillText','beginPath','moveTo','lineTo','arc','ellipse','stroke','fill','fillRect'])ctx[name]=(...args)=>calls.push([name,...args]);
   for(const name of ['createRadialGradient','createLinearGradient'])ctx[name]=(...args)=>{
     for(const value of args)assert(Number.isFinite(value));
     const stops=[];calls.push([name,args,stops]);
@@ -28,7 +28,7 @@ function setup(fail=false,embedded=false) {
   assert.equal(png.readUInt32BE(16),meta.width);assert.equal(png.readUInt32BE(20),meta.height);
   assert(meta.width<=4096&&meta.height<=4096,'atlas stays within mobile texture dimensions');
   assert.equal(meta.revision,'5294518ce7c72e48b6100a744596e0acf57f2826');assert.equal(meta.license,'MIT');
-  assert.equal(Object.values(meta.tracks).reduce((n,s)=>n+s.count,0),528);
+  assert.equal(Object.values(meta.tracks).reduce((n,s)=>n+s.count,0),600);
   // Decode our dependency-free PNG writer's Sub-filter rows to inspect the real
   // baked alpha, rather than trusting draw-call mocks for export quality.
   const idat=[];for(let pos=8;pos<png.length;){const n=png.readUInt32BE(pos),type=png.toString('ascii',pos+4,pos+8);if(type==='IDAT')idat.push(png.subarray(pos+8,pos+8+n));pos+=n+12;}
@@ -104,7 +104,39 @@ function setup(fail=false,embedded=false) {
     assert(!a.calls.length,'all bursts have finished for '+kind);
   }
   const b=setup(true);assert.equal(await b.fx.load(),false);assert.equal(b.fx.weapon(b.ctx,'sword',.55,0,0,0,0),false,'asset failure retains procedural fallback');
+  const drainUnit={id:'soyo',weapon:{id:'nosferatu',type:'tome',element:'light'}};
+  assert(a.fx.isDrain(drainUnit));assert(!a.fx.isDrain({weapon:{id:'heal',type:'tome',element:'light'}}));
+  const gotTrack=name=>a.calls.some(c=>c[0]==='drawImage'&&c[3]===meta.tracks[name].row*128);
+  const drainHit={hit:true,crit:false,finalDamage:8,healed:4};
+  for(const t of [.3,.52,.7,.87]) {
+    a.calls.length=0;assert(a.fx.magic(a.ctx,drainUnit,t,142,242,434,242));
+    assert(!a.calls.length,'Nosferatu has no outgoing generic orb');
+  }
+  a.calls.length=0;a.fx.drain(a.ctx,drainUnit,drainHit,.52,142,242,434,242);
+  assert(gotTrack('drain_ring'));assert(!gotTrack('drain_flow')&&!gotTrack('drain_heal'));
+  assert(a.calls.some(c=>c[0]==='translate'&&c[1]===434&&c[2]===184),'seal is centred on the victim');
+  a.calls.length=0;a.fx.drain(a.ctx,drainUnit,drainHit,.71,142,242,434,242);
+  assert(gotTrack('drain_flow')&&!gotTrack('drain_heal'));
+  const beam=a.calls.find(c=>c[0]==='createLinearGradient');
+  assert(beam&&beam[1][0]>beam[1][2],'beam moves from victim on the right towards caster on the left');
+  a.calls.length=0;a.fx.drain(a.ctx,drainUnit,drainHit,.87,142,242,434,242);
+  assert(gotTrack('drain_heal')&&!gotTrack('drain_flow'));
+  assert(a.calls.some(c=>c[0]==='fillText'&&c[1]==='+4'&&c[2]<200),'actual strike recovery floats over the caster');
+  assert(a.calls.some(c=>c[0]==='translate'&&c[1]===145),'green recovery is anchored to the caster');
+  a.calls.length=0;a.fx.drain(a.ctx,drainUnit,{...drainHit,healed:0},.87,142,242,434,242);
+  assert(!a.calls.some(c=>c[0]==='fillText'),'full HP never displays a false recovery number');
+  for(const result of [{...drainHit,hit:false},{...drainHit,finalDamage:0}])for(const t of [.71,.87]) {
+    a.calls.length=0;a.fx.drain(a.ctx,drainUnit,result,t,142,242,434,242);
+    assert(!a.calls.length,'misses and zero damage never return energy or heal');
+  }
+  for(const t of [.1,1,NaN,Infinity]) {
+    a.calls.length=0;a.fx.drain(a.ctx,drainUnit,drainHit,t,142,242,434,242);assert(!a.calls.length,'drain ends cleanly');
+  }
+  a.calls.length=0;a.fx.impact(a.ctx,drainUnit,drainHit,'tome',434,178,120);
+  assert(!a.calls.length,'drain suppresses the unrelated holy explosion');
+  b.calls.length=0;assert(b.fx.drain(b.ctx,drainUnit,drainHit,.71,142,242,434,242));
+  assert(b.calls.some(c=>c[0]==='ellipse'),'gold return rings remain available after atlas failure');
   const e=setup(false,true);assert(await e.fx.load());e.fx.weapon(e.ctx,'sword',.55,350,242,434,242);
   assert(e.calls.find(c=>c[0]==='drawImage')[1].file.startsWith('data:'),'standalone uses embedded image');
-  console.log('PixelFX: 528 frames, pinned MIT sources, custom/generic actors, seven elements, bow/fists, critical/miss timing, fallback and standalone loading passed.');
+  console.log('PixelFX: 600 frames, MIT sources, weapons/elements, drain seal, return direction, real healing, miss/zero/full HP, fallback and standalone loading passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

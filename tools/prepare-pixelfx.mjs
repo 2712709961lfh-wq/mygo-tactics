@@ -40,12 +40,21 @@ add('dust','explosions/dirt-explosion',.18,1.4,[0,-16],224);
 add('crit','impacts/crit-hit',0,.8,[0,-26],192);
 add('arrow','projectiles/arrow',0,.6,[-28,0],128,{},false);
 add('gauntlet','impacts/blunt-hit',0,.65,[0,-22],128,{warm:'#ffc0a2'});
+add('drain_ring','@adapted/drain-ring',0,3.9,[0,0],128,{palette:palettes.light});
+// An empty actor mask prevents on-body stock art from entering the exported flow.
+const emptyActor={x:0,y:0,w:0,h:0,pixels:[],mask:{w:0,h:0,data:[]}};
+add('drain_flow','shadow/life-steal',.025,1.65,[52.5,-22],208,
+  {palette:palettes.light,dark:'#95722c',actor:emptyActor});
+add('drain_heal','holy/heal-aoe',.32,2.25,[0,-22],128,
+  {reach:36,palette:['#103c2e','#186442','#299f62','#43ce79','#73f3a1','#b2ffd0','#e3fff0','#ffffff']});
 
 const cell = 128, columns = 24, count = 24, rows = specs.length;
 const width = cell * columns, height = cell * rows;
 const rgba = new Uint8ClampedArray(width * height * 4), tracks = {};
 for (const [ti, s] of specs.entries()) {
-  const mod = await import(pathToFileURL(path.join(vendor, 'src/fx', s.id+'.js')).href);
+  const file = s.id.startsWith('@adapted/')
+    ? path.join(vendor,'adapted',s.id.slice(9)+'.js') : path.join(vendor,'src/fx',s.id+'.js');
+  const mod = await import(pathToFileURL(file).href);
   const inst = createFx(mod, {x:s.view/2-s.center[0], y:s.view/2-s.center[1], seed:17, ...s.options});
   const frame = createFrame(s.view,s.view), out = new Uint8ClampedArray(s.view*s.view*4);
   tracks[s.name] = {row:ti,count};
