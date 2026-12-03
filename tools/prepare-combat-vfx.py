@@ -1,4 +1,4 @@
-"""Build a compact, transparent animation atlas from credited CC0 originals."""
+"""Historical CC0 exporter. Current atlas: node tools/prepare-pixelfx.mjs."""
 from PIL import Image
 from pathlib import Path
 import json, hashlib, math
@@ -72,6 +72,6 @@ for key,frames in tracks.items():
 atlas=Image.new('RGBA',(8*CELL,row*CELL))
 for key,frames in tracks.items():
     for i,im in enumerate(frames): atlas.alpha_composite(im,(i%8*CELL,(meta[key]['row']+i//8)*CELL))
-atlas.save(BASE/'combat-atlas.png',optimize=True)
-(BASE/'combat-atlas.json').write_text(json.dumps({'cell':CELL,'columns':8,'tracks':meta,'inputs':inputs},indent=2)+'\n',encoding='utf8')
-print(f'{len(tracks)} tracks, {sum(map(len,tracks.values()))} frames, atlas {atlas.size}, {(BASE/"combat-atlas.png").stat().st_size:,} bytes')
+atlas.save(BASE/'legacy-combat-atlas.png',optimize=True)
+(BASE/'legacy-combat-atlas.json').write_text(json.dumps({'cell':CELL,'columns':8,'tracks':meta,'inputs':inputs},indent=2)+'\n',encoding='utf8')
+print(f'{len(tracks)} legacy tracks, {sum(map(len,tracks.values()))} frames, atlas {atlas.size}, {(BASE/"legacy-combat-atlas.png").stat().st_size:,} bytes')

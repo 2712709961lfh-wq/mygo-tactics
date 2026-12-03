@@ -28,6 +28,9 @@ for (const n of ['equipment-data','magic-data','inventory','class-data','config'
     ['masked_stranger', 'tome', 'thunder', '雷 · 连续雷击'],
     ['soyo', 'tome', 'dark', '暗 · 紫雾涡流'],
     ['soyo', 'tome', 'light', '光 · 金色光环'],
+    ['anon', 'bow', null, '弓 · 羽箭破风 / 命中碎光'],
+    ['nina', 'gauntlet', null, '拳 · 近身冲击 / 散射气浪'],
+    ['soyo', 'tome', 'arcane', '奥术 · 符文爆发'],
   ];
   function render(ctx, item, t, hit=true, crit=false, action='attack') {
     const [id, kind, element, label] = item;
@@ -48,9 +51,18 @@ for (const n of ['equipment-data','magic-data','inventory','class-data','config'
     c.save();c.translate(i%2*576, f*648+Math.floor(i/2)*324);render(c,cases[i],f/(count-1));c.restore();
   }
   fs.writeFileSync(path.join(out,'combat-vfx-strip.png'),strip.toBuffer('image/png'));
-  const contact = createCanvas(1728,972), cc = contact.getContext('2d');
+  const contact = createCanvas(1728,1296), cc = contact.getContext('2d');
   cases.forEach((item,i) => {cc.save();cc.translate(i%3*576,Math.floor(i/3)*324);render(cc,item,i<3?.56:.53);cc.restore();});
   fs.writeFileSync(path.join(out,'combat-vfx-elements.png'),contact.toBuffer('image/png'));
+  const impacts = createCanvas(1728,1296), ic = impacts.getContext('2d');
+  cases.forEach((item,i) => {ic.save();ic.translate(i%3*576,Math.floor(i/3)*324);render(ic,item,.625);ic.restore();});
+  fs.writeFileSync(path.join(out,'pixelfx-impacts.png'),impacts.toBuffer('image/png'));
+  const ranged = createCanvas(1152,648*count), rc = ranged.getContext('2d');
+  const rangedCases=[cases[9],cases[10],cases[3],cases[7]];
+  for(let f=0;f<count;f++)for(let i=0;i<4;i++) {
+    rc.save();rc.translate(i%2*576,f*648+Math.floor(i/2)*324);render(rc,rangedCases[i],f/(count-1),true,i===1);rc.restore();
+  }
+  fs.writeFileSync(path.join(out,'pixelfx-ranged-strip.png'),ranged.toBuffer('image/png'));
   const swings=createCanvas(1728,648),sc=swings.getContext('2d');
   for(const [i,entry] of [
     ['tomori','sword','attack',false,'灯 · 横斩'],['tomori','sword','attack2',false,'灯 · 下劈'],
@@ -70,5 +82,5 @@ for (const n of ['equipment-data','magic-data','inventory','class-data','config'
       render(pc,item,t,hit,crit);
       assert(pc.getImageData(0,0,576,324).data.some((n,i)=>i%4===3&&n));
     }
-  console.log('Rendered 48 production battle frames, 9 effect panels and 308 hit/miss/critical/enemy cases.');
+  console.log('Rendered 96 production battle frames, 24 effect panels and 392 hit/miss/critical/enemy cases.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

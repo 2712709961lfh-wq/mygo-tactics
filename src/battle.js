@@ -999,7 +999,8 @@
           const p = clamp01((t - CAST_RELEASE) / (IMPACT_T - CAST_RELEASE));
           const x = atkX + 54 + (defX - 24 - atkX - 54) * p;
           const y = atkY - 61 + (defY - 64 - (atkY - 61)) * p - Math.sin(Math.PI * p) * 5;
-          MyGO.Characters.drawProjectile(ctx, this.attacker, x, y, 10);
+          if (!MyGO.CombatVfx?.arrow(ctx, t, x, y))
+            MyGO.Characters.drawProjectile(ctx, this.attacker, x, y, 10);
         }
         return;
       }
@@ -1036,10 +1037,11 @@
       }
 
       // 箭矢飞行：从弓弦位置飞向目标。
-      if (flight > 0 && flight < 1.08) {
+      if (t >= CAST_RELEASE && t < IMPACT_T) {
         const a = Math.min(1, flight);
         const x = handX + (defX - 18 - handX) * a;
         const y = handY + (defY - 64 - handY) * a - Math.sin(Math.PI * a) * 8;
+        if (MyGO.CombatVfx?.arrow(ctx, t, x, y)) { ctx.restore(); return; }
         ctx.globalAlpha = 1 - Math.max(0, a - 0.86) * 4;
         ctx.strokeStyle = 'rgba(255,236,176,0.55)';
         ctx.lineWidth = 2;

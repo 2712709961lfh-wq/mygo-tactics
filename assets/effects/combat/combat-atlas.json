@@ -1,108 +1,574 @@
 {
+  "generator": "tools/prepare-pixelfx.mjs",
+  "upstream": "https://github.com/patch-gg/pixelfx",
+  "revision": "5294518ce7c72e48b6100a744596e0acf57f2826",
+  "license": "MIT",
   "cell": 128,
-  "columns": 8,
+  "columns": 24,
+  "width": 3072,
+  "height": 2816,
   "tracks": {
     "sword": {
       "row": 0,
-      "count": 6
+      "count": 24
     },
     "axe": {
       "row": 1,
-      "count": 6
+      "count": 24
     },
     "lance": {
       "row": 2,
-      "count": 6
+      "count": 24
     },
     "spark": {
       "row": 3,
-      "count": 6
+      "count": 24
     },
     "bolt_fire": {
       "row": 4,
-      "count": 6
+      "count": 24
     },
     "bolt_ice": {
       "row": 5,
-      "count": 6
+      "count": 24
     },
     "bolt_wind": {
       "row": 6,
-      "count": 6
+      "count": 24
     },
     "bolt_thunder": {
       "row": 7,
-      "count": 6
+      "count": 24
     },
     "bolt_dark": {
       "row": 8,
-      "count": 6
+      "count": 24
     },
     "bolt_light": {
       "row": 9,
-      "count": 6
+      "count": 24
     },
     "bolt_arcane": {
       "row": 10,
-      "count": 6
+      "count": 24
     },
     "hit_fire": {
       "row": 11,
       "count": 24
     },
     "hit_ice": {
-      "row": 14,
+      "row": 12,
       "count": 24
     },
     "hit_wind": {
-      "row": 17,
+      "row": 13,
       "count": 24
     },
     "hit_thunder": {
-      "row": 20,
+      "row": 14,
       "count": 24
     },
     "hit_dark": {
-      "row": 23,
+      "row": 15,
       "count": 24
     },
     "hit_light": {
-      "row": 26,
+      "row": 16,
       "count": 24
     },
     "hit_arcane": {
-      "row": 29,
+      "row": 17,
       "count": 24
     },
     "dust": {
-      "row": 32,
-      "count": 16
+      "row": 18,
+      "count": 24
+    },
+    "crit": {
+      "row": 19,
+      "count": 24
+    },
+    "arrow": {
+      "row": 20,
+      "count": 24
+    },
+    "gauntlet": {
+      "row": 21,
+      "count": 24
     }
   },
   "inputs": {
-    "para1/unpacked/particlefx_14.png": "4b345c469aeb3f4eb39d10721763d337ed58338db5ed84dad36a36ee40a50f64",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_25.png": "9f6d534f10a62e115859cc7ffcb7920dd4eae8bcf1ac51493ce69468916c6fb5",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_26.png": "42e3c7212b1c54c576be754c7750f631c556a2b6ae7ad6888109d15c25a183e7",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_27.png": "cce0b75006d4bef1e3145d1d059e8f5b974a26384dd0a589be06cf22a32da635",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_28.png": "10403e692b3f5889d6c3f75654a1a6407a72cc24564a2b3dda86dbc88ab0acf3",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_29.png": "5744ce1a080a50ac67fda80d0c288d71a7a66ddf096e9ada7fa1cf849ba977df",
-    "cethiel/unpacked/Alternative 2/5/Alternative_2_30.png": "74974941159c94edb2042ab51f2979df85e586adface038a7a518f00f0730e8a",
-    "cethiel/unpacked/Classic/4/Classic_19.png": "fb7229167af0c34b092a5b7e6870502f65654ad11bdf86c24614190eaa72f357",
-    "cethiel/unpacked/Classic/4/Classic_20.png": "b5383b2d15d38aade2924c4718435339232b6b697415174c28c3c330f746dd50",
-    "cethiel/unpacked/Classic/4/Classic_21.png": "37f392d3fca92165f7655f8429f1ca0d1f4c20731468110d15a858955d8ebfa9",
-    "cethiel/unpacked/Classic/4/Classic_22.png": "87e6355348045802ea3734d729a15a947904f6222c970eb8bea063cecf4f9185",
-    "cethiel/unpacked/Classic/4/Classic_23.png": "d49c9bdb9937b7c9a747fde99eb6b4ee67d4e8c566445d9a9da39e3ff9fca87d",
-    "cethiel/unpacked/Classic/4/Classic_24.png": "cb00e9cd20ed969878dea87666a58e8f2a84ca8ceaa7e267f9b858e446b15939",
-    "cethiel/unpacked/Classic/5/Classic_25.png": "908b3ee918bfbfec41a23d3525845fc12b0aa5d0682eacafbcd26b4324eedb94",
-    "cethiel/unpacked/Classic/5/Classic_26.png": "18fa6213e71c7f65aca0ccdebc850559b4ef2dce8e1f4dc8400dc0c2d7c3dbf9",
-    "cethiel/unpacked/Classic/5/Classic_27.png": "766e93d732e54cb552b577725398856a2d9af377a49b7b5c93bf2ee69f37b409",
-    "cethiel/unpacked/Classic/5/Classic_28.png": "77de82df9b37a974984820952bdc6846d1740940003a5aa8e34019764080e1bd",
-    "cethiel/unpacked/Classic/5/Classic_29.png": "48296d9dccb4b89010894012f348d1377bf9df85b772f2388563eed4bfe5ec88",
-    "cethiel/unpacked/Classic/5/Classic_30.png": "21b0a3289783364a06afb82563ba7687a367a791cea4fa104f6ce6e0049e8b85",
-    "para1/unpacked/particlefx_10.png": "5823a717719f3a820d8cdab4387a1587725faaa025da02c1b1cf99fe07517be3",
-    "para1/unpacked/particlefx_08.png": "b4c824d73b48c135270c8daa38a8b8aafcb91b335ca6624f7ba09c20a877b42f",
-    "para1/unpacked/particlefx_13.png": "9f22edce17fd6970b6eba53e476afc504efe6f45a3791d7b4517673111c8d8ee",
-    "para1/unpacked/particlefx_12.png": "ac1fa6db7a06e10a8cefa0df7905cc7bea9d3e8c64db8868d832a34c73542ea1",
-    "para1/unpacked/particlefx_04.png": "da7fcf03bd7687371a565c98e71d172af2440e023cca6b28b0bbb7df6b675601"
-  }
+    ".gitattributes": "1fbacc2e1d5ecfb7de4a9dcbc1e860672e4ad0dca4d5f6f03a88a7e48a3a12f0",
+    "LICENSE": "0a77565a50c3462831244452f129c38d2adc4fd07897cbeba8adc943f958604e",
+    "NOTICE.md": "d12932473f98b1a3f0b5820ae23d568b52e39294ba7c2d60c0649a93a808af3b",
+    "package.json": "8dda084bce9feb34877ed5237c8356cd6b41c10a502dcd4fe389a78fcbc95c47",
+    "src/core/act.js": "b4fdeaf8af30c709748bb221c3b3854cc0438f2ce6c6d99f0324e3b3701b9f71",
+    "src/core/actor.js": "5c867a24a88e93520d020b77190f12db265eb8fc357136ce3d92de05e19e63c2",
+    "src/core/chain.js": "5014a0eae326f1855f5e320308ad370dbc342d2f1051df3665866401956bfef9",
+    "src/core/color.js": "4e63f3074df7c1e138f721959858d12e4f6ccc2bf4f8e98c576efbae51241e54",
+    "src/core/font.js": "c094f1d3a9f94478a255f1cc81aa7ccd2c2ba7a97fc1227a29d268acc1f2ec7c",
+    "src/core/fx.js": "a959c5f7b1c15ba8e07cb26e5b1ccc0bce0aef54ca14cf01f9d6e794cf4e5a0b",
+    "src/core/index.js": "ef5966a6365dbbe8a990867b6c7f3fc61922428e5f2e61262a3a430c119bf02d",
+    "src/core/math.js": "da45e1ed43f7d119dd80fbe97c7de2b35b4ea95dea8781671c296ee5942ac0bc",
+    "src/core/painter.js": "5b8ada6a25cdf1e63ae3684cc56276c61306558dc0a3a827a6a39ab038f74681",
+    "src/core/particles.js": "867e58baf522278b4aad383c7224c599cff9ba93268b5eac9485a39a3809477b",
+    "src/core/poses.js": "829f9b59ac883061afb9e952d6b608363ec7678bd00b026c538046685af88139",
+    "src/core/rig.js": "5af3f455b18f9feb9f060732fb457529c6c76975a309c72171aa4e88b31aa70c",
+    "src/core/scene.js": "520a465f771829162dde114880224eb30efbab3cff859cb8a24a28e49d8e198c",
+    "src/core/shapes.js": "3e28f77e25b3083949f083c74304ead6826b7b1da20a658ccb114ab531fc8898",
+    "src/core/sim.js": "517febe05b72de9d07e3596c019b9bb01e1f97a74089a30fa80e9e98849ba4b0",
+    "src/fx/arcane/mana-burst.js": "5e13cd03df803020cdae40c62b9113548d41ca1a1c268c6221616413840b06ee",
+    "src/fx/arcane/_lib.js": "08615fc869f6b6a171f630fdccc42696cb14639ec7ccb93bc350130549bcf37a",
+    "src/fx/explosions/dirt-explosion.js": "69ee4892a7eeb6ec436c045c296a25ad4f92ea5ca19f66ac711a7322199fb35d",
+    "src/fx/explosions/plasma-explosion.js": "28856fa225a4259423721458785ab5305785ae283da6d94f78cc6b2eae3dd771",
+    "src/fx/explosions/small-explosion.js": "86b8b0bc9ab758233f06cad3686f0d6037ed674d3637381b1fbebf6cbcd63d54",
+    "src/fx/explosions/_lib.js": "3571c77ac617a36b6dd1c4c3b6f4c157dc317ca0033139fe460a737b004d936c",
+    "src/fx/fire/fireball.js": "22b286d2632742216940e775a931a91d3bbe3ef914bc150b70b041dbe5e02bb4",
+    "src/fx/fire/_lib.js": "ffa1d5e92b65c7bbac94baa63a0f1dff9feb249c084552ed149876bcf42191da",
+    "src/fx/holy/smite.js": "f0958ff226cb9114de31722b917c50867f715b9029f210c251186565895ea69b",
+    "src/fx/holy/_lib.js": "6768e3763ff7c5d5294308cb92137319a979ff365881dc3b101f3f2a01e6ec27",
+    "src/fx/ice/snowflake-burst.js": "7a7820355463f86b0d77e9a60fa52006fb75e994de4d8b0d647c542ce653216c",
+    "src/fx/ice/_lib.js": "a81ae57b7f90a1e8266cf2f7f6f11dd4551a088220ddeac03d4539dfb40e5782",
+    "src/fx/impacts/blunt-hit.js": "7fb2f0ce2990d4ade7f05b3473f03c56673e292f19e0c7c115670e8982a1556c",
+    "src/fx/impacts/crit-hit.js": "c6af9303f0e463051696796a5886236d91182594e1d4fadee2067b9cf82ba857",
+    "src/fx/impacts/hit-spark.js": "b0f2d0e5337ab2fff3a6a8995e6404fed72512bdcd1bc92838a60bf879bc732a",
+    "src/fx/impacts/_lib.js": "0f47f85f805295eac267f159e27ce88a8766bbcd4e3b31c75359c97471861d9f",
+    "src/fx/melee/thrust.js": "ac2f2257fafb9dec3bdcb8e75020db952e14810c700eea6b232be7b348eb261d",
+    "src/fx/projectiles/arrow.js": "eea09af0fcda7a753fb3601095214b4d763e279996dc1e5941322a17614d09b3",
+    "src/fx/projectiles/_lib.js": "d1211e9dc805ba6e9c0d5545bb487129305fb578bb3f3d834ae021b03a91b2e6",
+    "src/fx/shadow/dark-explosion.js": "23b5383cd80b07053ec88649d4eb7d8bc6cc2b63c51ba17d79c3181b045e29aa",
+    "src/fx/shadow/_lib.js": "ed341e0aa203e465fd3a7ada6faefc9aefbb161eac8bf836514bb6c12e79f7a0",
+    "tools/lib/png.mjs": "19da8ce363e7a4722fa49f06dd9066e07e83262c24da14a496b39a793111ed7c"
+  },
+  "animations": [
+    {
+      "name": "sword",
+      "id": "impacts/hit-spark",
+      "start": 0,
+      "end": 0.48,
+      "center": [
+        0,
+        -20
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#152343",
+          "#25417c",
+          "#347cba",
+          "#52bde7",
+          "#8be4fa",
+          "#b6f5ff",
+          "#e4ffff",
+          "#ffffff"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "axe",
+      "id": "impacts/blunt-hit",
+      "start": 0,
+      "end": 0.8,
+      "center": [
+        0,
+        -22
+      ],
+      "view": 160,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "lance",
+      "id": "melee/thrust",
+      "start": 0,
+      "end": 0.46,
+      "center": [
+        39,
+        -20
+      ],
+      "view": 160,
+      "options": {
+        "palette": [
+          "#152343",
+          "#25417c",
+          "#347cba",
+          "#52bde7",
+          "#8be4fa",
+          "#b6f5ff",
+          "#e4ffff",
+          "#ffffff"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "spark",
+      "id": "impacts/hit-spark",
+      "start": 0,
+      "end": 0.48,
+      "center": [
+        0,
+        -20
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#4b3346",
+          "#816044",
+          "#b28c52",
+          "#d8b96e",
+          "#f5d994",
+          "#fff0c7",
+          "#ffffe7",
+          "#ffffff"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "bolt_fire",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#49131b",
+          "#8a2026",
+          "#d33e22",
+          "#f97928",
+          "#ffb642",
+          "#ffe891",
+          "#fff4d0",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_ice",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#152343",
+          "#25417c",
+          "#347cba",
+          "#52bde7",
+          "#8be4fa",
+          "#b6f5ff",
+          "#e4ffff",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_wind",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#123c3a",
+          "#176655",
+          "#249a78",
+          "#55ce9c",
+          "#8ce5ad",
+          "#bbf4d4",
+          "#e5ffe9",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_thunder",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#39304f",
+          "#6d4c69",
+          "#b87d38",
+          "#eeb846",
+          "#ffe178",
+          "#fff2ad",
+          "#ffffdc",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_dark",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#1d1136",
+          "#3e1d65",
+          "#6736a4",
+          "#9853d5",
+          "#c58aef",
+          "#e2bcff",
+          "#f4e4ff",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_light",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#4b3346",
+          "#816044",
+          "#b28c52",
+          "#d8b96e",
+          "#f5d994",
+          "#fff0c7",
+          "#ffffe7",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "bolt_arcane",
+      "id": "fire/fireball",
+      "start": 0.1,
+      "end": 1.2,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {
+        "palette": [
+          "#20163e",
+          "#443171",
+          "#7250ae",
+          "#a576d7",
+          "#caa2ed",
+          "#e6caff",
+          "#f8eaff",
+          "#ffffff"
+        ]
+      },
+      "tail": false
+    },
+    {
+      "name": "hit_fire",
+      "id": "explosions/small-explosion",
+      "start": 0.025,
+      "end": 1.65,
+      "center": [
+        0,
+        -24
+      ],
+      "view": 224,
+      "options": {
+        "size": 0.65
+      },
+      "tail": true
+    },
+    {
+      "name": "hit_ice",
+      "id": "ice/snowflake-burst",
+      "start": 0.17,
+      "end": 1.8,
+      "center": [
+        0,
+        -48
+      ],
+      "view": 160,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "hit_wind",
+      "id": "arcane/mana-burst",
+      "start": 0.23,
+      "end": 1.25,
+      "center": [
+        0,
+        -28
+      ],
+      "view": 192,
+      "options": {
+        "palette": [
+          "#123c3a",
+          "#176655",
+          "#249a78",
+          "#55ce9c",
+          "#8ce5ad",
+          "#bbf4d4",
+          "#e5ffe9",
+          "#ffffff"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "hit_thunder",
+      "id": "explosions/plasma-explosion",
+      "start": 0,
+      "end": 1.3,
+      "center": [
+        0,
+        0
+      ],
+      "view": 224,
+      "options": {
+        "palette": [
+          "#39304f",
+          "#6d4c69",
+          "#b87d38",
+          "#eeb846",
+          "#ffe178",
+          "#fff2ad",
+          "#ffffdc",
+          "#ffffff"
+        ],
+        "accent": [
+          "#6d4c69",
+          "#b87d38",
+          "#eeb846",
+          "#ffe178",
+          "#fff2ad"
+        ]
+      },
+      "tail": true
+    },
+    {
+      "name": "hit_dark",
+      "id": "shadow/dark-explosion",
+      "start": 0.53,
+      "end": 2.35,
+      "center": [
+        0,
+        -54
+      ],
+      "view": 224,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "hit_light",
+      "id": "holy/smite",
+      "start": 0.55,
+      "end": 1.75,
+      "center": [
+        0,
+        -20
+      ],
+      "view": 192,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "hit_arcane",
+      "id": "arcane/mana-burst",
+      "start": 0.23,
+      "end": 1.45,
+      "center": [
+        0,
+        -28
+      ],
+      "view": 192,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "dust",
+      "id": "explosions/dirt-explosion",
+      "start": 0.18,
+      "end": 1.4,
+      "center": [
+        0,
+        -16
+      ],
+      "view": 224,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "crit",
+      "id": "impacts/crit-hit",
+      "start": 0,
+      "end": 0.8,
+      "center": [
+        0,
+        -26
+      ],
+      "view": 192,
+      "options": {},
+      "tail": true
+    },
+    {
+      "name": "arrow",
+      "id": "projectiles/arrow",
+      "start": 0,
+      "end": 0.6,
+      "center": [
+        -28,
+        0
+      ],
+      "view": 128,
+      "options": {},
+      "tail": false
+    },
+    {
+      "name": "gauntlet",
+      "id": "impacts/blunt-hit",
+      "start": 0,
+      "end": 0.65,
+      "center": [
+        0,
+        -22
+      ],
+      "view": 128,
+      "options": {
+        "warm": "#ffc0a2"
+      },
+      "tail": true
+    }
+  ]
 }

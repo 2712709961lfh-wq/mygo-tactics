@@ -25,8 +25,29 @@ function setup(fail=false,embedded=false) {
   const meta=JSON.parse(fs.readFileSync(path.join(root,'assets/effects/combat/combat-atlas.json')));
   assert.deepEqual(JSON.parse(JSON.stringify(a.fx.tracks)),meta.tracks);
   const png=fs.readFileSync(path.join(root,'assets/effects/combat/combat-atlas.png'));
-  assert.equal(png.readUInt32BE(16),1024);assert.equal(png.readUInt32BE(20),4352);
-  for(const [file,sha]of Object.entries(meta.inputs))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/effects/combat/source',file))).digest('hex'),sha);
+  assert.equal(png.readUInt32BE(16),meta.width);assert.equal(png.readUInt32BE(20),meta.height);
+  assert(meta.width<=4096&&meta.height<=4096,'atlas stays within mobile texture dimensions');
+  assert.equal(meta.revision,'5294518ce7c72e48b6100a744596e0acf57f2826');assert.equal(meta.license,'MIT');
+  assert.equal(Object.values(meta.tracks).reduce((n,s)=>n+s.count,0),528);
+  // Decode our dependency-free PNG writer's Sub-filter rows to inspect the real
+  // baked alpha, rather than trusting draw-call mocks for export quality.
+  const idat=[];for(let pos=8;pos<png.length;){const n=png.readUInt32BE(pos),type=png.toString('ascii',pos+4,pos+8);if(type==='IDAT')idat.push(png.subarray(pos+8,pos+8+n));pos+=n+12;}
+  const packed=require('node:zlib').inflateSync(Buffer.concat(idat)),stride=meta.width*4;
+  const pixels=Buffer.alloc(meta.width*meta.height*4);
+  for(let y=0;y<meta.height;y++){
+    assert.equal(packed[y*(stride+1)],1,'PNG writer uses Sub filtering');
+    for(let x=0;x<stride;x++)pixels[y*stride+x]=(packed[y*(stride+1)+1+x]+(x>=4?pixels[y*stride+x-4]:0))&255;
+  }
+  for(const [name,spec]of Object.entries(meta.tracks))for(let f=0;f<spec.count;f++){
+    let alpha=0;const ox=f%meta.columns*128,oy=(spec.row+Math.floor(f/meta.columns))*128;
+    for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+      const a=pixels[((oy+y)*meta.width+ox+x)*4+3];alpha+=a;
+      if(x===0||y===0||x===127||y===127)assert.equal(a,0,name+' has no rectangular crop edge');
+    }
+    if(f===0&&name.startsWith('hit_'))assert(alpha>2000,name+' is visible on the first contact frame');
+    if(f===23&&!['arrow',...Object.keys(meta.tracks).filter(n=>n.startsWith('bolt_'))].includes(name))assert.equal(alpha,0,name+' fades completely before ending');
+  }
+  for(const [file,sha]of Object.entries(meta.inputs))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/effects/combat/pixelfx',file))).digest('hex'),sha);
   for(const [name,spec]of Object.entries(meta.tracks)) {
     assert.equal(a.fx.frameAt(name,0),0);assert.equal(a.fx.frameAt(name,.999999),spec.count-1);
     for(const p of [-1,1,Infinity,NaN])assert.equal(a.fx.frameAt(name,p),-1);
@@ -66,9 +87,24 @@ function setup(fail=false,embedded=false) {
   }
   assert.equal(elementRows.size,7,'seven separately coloured projectile tracks');
   assert.equal(a.fx.elementOf({weapon:{element:'unknown'}}),'arcane');
-  assert.equal(a.fx.weapon(a.ctx,'bow',.55,0,0,0,0),false,'bow retains authored arrow');
+  assert.equal(a.fx.weapon(a.ctx,'bow',.55,0,0,0,0),false,'bow is handled separately so the authored bow/string remain');
+  for(const id of ['anon','enemy_archer']) {
+    a.calls.length=0;proto._drawBowShot.call({attacker:{id}},a.ctx,.52,142,242,434,242);
+    assert(a.calls.some(c=>c[0]==='drawImage'&&c[3]===meta.tracks.arrow.row*128),'PixelFX arrow flies for custom and generic archers');
+    for(const t of [.1,.459,.58,.8]) {
+      a.calls.length=0;a.fx.arrow(a.ctx,t,300,180);assert(!a.calls.length,'arrow only exists between release and impact');
+    }
+  }
+  for(const kind of ['sword','axe','lance','bow','gauntlet','tome']) {
+    a.calls.length=0;a.fx.impact(a.ctx,{weapon:{element:'fire'}},{hit:true,crit:true},kind,434,178,0);
+    assert(a.calls.some(c=>c[0]==='drawImage'&&c[3]===meta.tracks.crit.row*128),'crit flare starts on contact for '+kind);
+    a.calls.length=0;a.fx.impact(a.ctx,{}, {hit:false,crit:true},kind,434,178,0);
+    assert(!a.calls.length,'miss has no hit or critical burst for '+kind);
+    a.calls.length=0;a.fx.impact(a.ctx,{}, {hit:true,crit:true},kind,434,178,800);
+    assert(!a.calls.length,'all bursts have finished for '+kind);
+  }
   const b=setup(true);assert.equal(await b.fx.load(),false);assert.equal(b.fx.weapon(b.ctx,'sword',.55,0,0,0,0),false,'asset failure retains procedural fallback');
   const e=setup(false,true);assert(await e.fx.load());e.fx.weapon(e.ctx,'sword',.55,350,242,434,242);
   assert(e.calls.find(c=>c[0]==='drawImage')[1].file.startsWith('data:'),'standalone uses embedded image');
-  console.log('Combat VFX: 250 frame metadata, original hashes, custom actors, elements, hit/miss timing, fallback and embedded loading passed.');
+  console.log('PixelFX: 528 frames, pinned MIT sources, custom/generic actors, seven elements, bow/fists, critical/miss timing, fallback and standalone loading passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
