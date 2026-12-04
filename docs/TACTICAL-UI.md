@@ -35,4 +35,4 @@
 - `tests/test-*.js`：原有规则与流程回归。
 - `node build-standalone.js`：同步普通版与离线版版本、脚本及六份样式；就地菜单与图标均可离线运行。
 
-预览：`docs/previews/ui-v519-actions.png`、`ui-v519-weapons.png`、`ui-v519-status.png`。
+v5.19 界面预览已在 v5.38.1 清理；当前界面以普通版与单文件版为准。

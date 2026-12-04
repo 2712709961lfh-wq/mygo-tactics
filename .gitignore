@@ -1,0 +1,7 @@
+# Local generation scratch files and discarded backups.
+/.tmp*
+/backups/
+# Generated offline delivery file; build locally instead of committing.
+/standalone.html
+__pycache__/
+*.pyc

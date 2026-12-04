@@ -35,9 +35,9 @@ v3.1 根据贴图重制要求，将主题落实为“深蓝皮革装订的内心
 
 `index.html` 为主入口；`soul-ui.css` 为横屏布局，`diary-ui.css` 为 v3.1 贴图皮肤；`src/viewport.js` 为窗口适配与点击换算。`src/ui.js` 接入队伍栏与快捷操作，`src/entry.js` 同步档案及存档章节信息，`src/battle.js` 使用横屏演出画布。`build-standalone.js` 会将四份样式、CSS 引用贴图及脚本全部内嵌，生成自包含的 `standalone.html`。
 
-修改前备份为 `backups/before-landscape-ui.zip`，战斗脚本原版另存于 `backups/before-landscape-battle.zip`。地图重制前的备份与 CC0 素材授权继续保留。
+界面、战斗与地图重制前的旧备份已在 v5.38.1 清理，当前使用素材的授权继续保留。
 
-v3.1 修改前的界面备份为 `backups/before-textured-ui.zip`；加工脚本为 `tools/prepare-ui-assets.py`，素材联系表为 `docs/previews/ui-materials.jpg`。
+v3.1 修改前的界面备份已清理；加工脚本为 `tools/prepare-ui-assets.py`，素材联系表为 `docs/previews/ui-materials.jpg`。
 
 ## 验证
 

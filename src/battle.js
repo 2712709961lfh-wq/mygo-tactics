@@ -175,7 +175,7 @@
         if (opt.action !== 'attack2') this.xueyueAttackCount = (this.xueyueAttackCount || 0) + 1;
       }
       this.palette = paletteFor(attacker.weapon);
-      this.duration = MyGO.CombatVfx?.isDrain(attacker) ? (result.crit ? 2500 : 2300)
+      this.duration = MyGO.CombatVfx?.durationOf?MyGO.CombatVfx.durationOf(attacker,result):MyGO.CombatVfx?.isDrain(attacker) ? (result.crit ? 2500 : 2300)
         : result.crit ? 2100 : 1800;
       this.impactAt = this.duration * IMPACT_T;
       this.impacted = false;
@@ -281,7 +281,8 @@
       d.defIcon.textContent = WEAPON_GLYPH[b.weapon.type] || '◆';
 
       const actionName = r.kind === 'combo' ? '连击' : r.kind === 'counter' ? '反击' : r.kind === 'followup' ? '追击' : '首击';
-      d.atkRole.textContent = (a.side === 'ally' ? 'ALLY' : a.side === 'player' ? 'PLAYER' : 'ENEMY') + ' · ' + actionName;
+      const visual=MyGO.CombatVfx?.profile?.(a);
+      d.atkRole.textContent = (a.side === 'ally' ? 'ALLY' : a.side === 'player' ? 'PLAYER' : 'ENEMY') + ' · ' + actionName+(visual&&(visual.melee||visual.magic)?' · '+visual.label:'');
       d.defRole.textContent = (b.side === 'ally' ? 'ALLY' : b.side === 'player' ? 'PLAYER' : 'ENEMY') + ' · TARGET';
       d.atkPlate.classList.toggle('is-player', a.side !== 'enemy');
       d.defPlate.classList.toggle('is-player', b.side !== 'enemy');
@@ -516,6 +517,8 @@
       // 地面影子。
       this._shadow(ctx, atkX, feetY + 2, 34, 6, 0.34);
       this._shadow(ctx, defX, feetY + 2, 34, 6, 0.28 * defAlpha);
+      MyGO.CombatVfx?.preparation(ctx,a,r,t,atkX,feetY);
+      MyGO.CombatVfx?.backdrop(ctx,a,r,t,atkX,atkY,defX,feetY);
 
       // 冲刺残影：只在近战跑动阶段出现。
       if (!ranged && t > DASH_START && t < 0.58) {
@@ -789,10 +792,11 @@
 
       // 按武器类型绘制攻击动作与飞行道具。
       this._drawWeaponFx(ctx, kind, t, atkX, atkY, defX, feetY);
+      MyGO.CombatVfx?.accents(ctx,a,r,t,atkX,atkY,defX,feetY);
       MyGO.CombatVfx?.drain(ctx, a, r, t, atkX, atkY, defX, feetY);
 
       // 命中特效 / 伤害数字。
-      if (impactAge >= 0 && impactAge < 1000) {
+      if (impactAge >= 0 && impactAge < Math.max(1000,MyGO.CombatVfx?.profile(a).impactMs||0)) {
         this._drawImpact(ctx, defX, feetY - 64, impactAge, kind, this.palette);
       }
 
@@ -1276,7 +1280,7 @@
       if (!hit) return;
       if (MyGO.CombatVfx?.isDrain(this.attacker)) return;
       const kind = this.attacker.weapon.type;
-      if (MyGO.CombatVfx?.ready && ['sword', 'axe', 'lance', 'tome'].includes(kind)) return;
+      if (MyGO.CombatVfx?.ready && ['sword', 'axe', 'lance', 'gauntlet', 'tome'].includes(kind)) return;
       const pal = this.palette || ELEMENT_PALETTES.arcane;
       const count = crit ? 28 : kind === 'bow' ? 10 : kind === 'tome' ? 22 : 16;
       const colors = kind === 'tome'

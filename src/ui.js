@@ -1917,6 +1917,11 @@
      * 真正的 HP 扣除仍要等 showResultModal 的确认按钮。
      */
     showCutin(attacker, defender, result, options) {
+      const prepared=MyGO.CombatVfx?.prepareFor?.(attacker)||Promise.resolve();
+      return prepared.then(()=>this._showPreparedCutin(attacker,defender,result,options));
+    }
+
+    _showPreparedCutin(attacker, defender, result, options) {
       return new Promise((resolve) => {
         const root = this.dom.cutin;
         let finished = false;
@@ -1956,6 +1961,17 @@
      * 六名角色支持 tomori/anon/rana/soyo/taki/xueyue 的动作与 -freeze。
      * 不改变实际游戏状态，仅用于检查不同武器的演出。
      */
+    startTierVfxDemo(mode,freezeAt=null){
+      const spell=MyGO.Magic.get(mode),job=MyGO.Classes.get(mode);
+      const original=this.game.getUnit(spell?'soyo':'tomori');
+      const attacker={...original,classId:job?.id||original.classId,className:job?.name||original.className,
+        weapon:spell&&!spell.support?{...MyGO.Inventory.weapons[spell.id]}:{...MyGO.Inventory.weapons[({剑:'iron_sword',枪:'iron_lance',斧:'iron_axe',弓:'iron_bow',格斗:'iron_gauntlets'})[job?.specialties.split('、')[0]]||'iron_sword']}};
+      if(spell?.effect==='drain')attacker.hp=Math.max(1,attacker.maxHp-8);
+      const defender={...this.game.getUnit('shadow_axe'),hp:999,maxHp:999};
+      const preview=MyGO.Combat.preview(attacker,defender,this.game.map),result={...preview,damage:8,critDamage:24,hit:true,crit:false,finalDamage:8,hpAfter:991,hitChance:preview.hit,critChance:preview.crit,healed:spell?.effect==='drain'?4:0};
+      this.showCutin(attacker,defender,result,freezeAt===null?undefined:{freezeAt});
+    }
+
     startBattleDemo(mode) {
       // 每个演示对应一种武器，方便逐个检查动作与魔法球配色。
       const demoPairs = {

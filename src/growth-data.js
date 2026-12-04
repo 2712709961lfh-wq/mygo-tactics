@@ -1,4 +1,4 @@
-/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-03.
+/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-04.
  * Class modifiers: FE3H retained classes + user-defined custom master growths (v5.35.0).
  * Eight supplied stats only; movement and charm are not rolled. */
 (function(global){
@@ -49,11 +49,11 @@
     "rates": {
       "maxHp": 25,
       "str": 15,
-      "mag": 60,
+      "mag": 55,
       "dex": 50,
       "spd": 50,
-      "lck": 15,
-      "def": 15,
+      "lck": 25,
+      "def": 20,
       "res": 40
     }
   },
@@ -114,7 +114,7 @@
     "rates": {
       "maxHp": 35,
       "str": 25,
-      "mag": 65,
+      "mag": 60,
       "dex": 45,
       "spd": 30,
       "lck": 50,

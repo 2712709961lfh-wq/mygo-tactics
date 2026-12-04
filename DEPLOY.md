@@ -50,6 +50,10 @@ standalone.html
 这个文件把 CSS 和全部 JS 都内联进去了，**只需分享或上传这一个文件**。  
 注意：单文件版修改代码后需要重新运行一次打包脚本。
 
+`standalone.html` 是本地构建产物，已通过 `.gitignore` 排除，不随 Git 提交。它内嵌全部素材，目前约 128 MiB，超过 GitHub 普通仓库的 100 MiB 单文件限制。克隆仓库后运行上面的命令即可生成，生成后仍可直接双击或单独发送。
+
+GitHub Pages 使用 `index.html`、样式、`src/`、`assets/` 和 `map_assets/` 部署即可。若 GitHub Desktop 显示旧的 `standalone.html` 超限提示，取消该提示并刷新更改列表；本项目已取消跟踪该文件，本地文件仍保留。
+
 ---
 
 ## 方案 A：Netlify Drop（最快，拖拽即可）

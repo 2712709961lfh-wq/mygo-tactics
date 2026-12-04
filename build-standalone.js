@@ -109,6 +109,7 @@ const CHARACTER_DIR = 'assets/characters/sprites';
 const WALK_DIR = 'assets/characters/walk';
 const IDLE_DIR = 'assets/characters/idle';
 const MAP_IMAGES = {
+  ...Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT,'assets/effects/combat/native/library.json'),'utf8')).pages.map((file,n)=>['pixelFxPage'+n,file])),
   schoolScenery: 'assets/chapter-twelve/school-scenery.png',
   royalGardenDetails: 'assets/chapter-eleven/royal-details.png',
   trainingslimes: 'assets/training/slimes.png',
@@ -116,6 +117,7 @@ const MAP_IMAGES = {
   palaceelite: 'assets/chapter-ten/elite-actions.png',
   palacescenery: 'assets/chapter-ten/palace-scenery.png',
   combatVfx: 'assets/effects/combat/combat-atlas.png',
+  combatSignatureVfx: 'assets/effects/combat/combat-signatures.png',
   livespeaker: 'assets/chapter-seven/source/speaker.png',
   livedrums: 'assets/chapter-seven/source/music-icons/32x32/drums.png',
   liveguitar: 'assets/chapter-seven/source/music-icons/32x32/guitar_electric.png',
@@ -286,6 +288,7 @@ function main() {
   console.log('✔ 已生成 standalone.html');
   console.log(`  游戏版本：v${version}（主页与本地资源缓存已同步）`);
   console.log(`  大小：${(bytes / 1024).toFixed(1)} KB`);
+  console.log('  本地离线交付文件（已由 .gitignore 排除，不随 Git 提交）。');
   console.log('  只把这一个文件发给别人，或单独上传到静态托管即可。');
 }
 

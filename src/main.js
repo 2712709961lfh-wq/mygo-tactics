@@ -27,7 +27,8 @@
     const talentDemo = params.get('talent-demo');
     const masteryDemo = params.get('mastery-demo');
     const masterClassDemo = params.get('master-class-demo');
-    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo || masterClassDemo) {
+    const vfxDemo = params.get('vfx-demo');
+    if (recruitDemo || mapDemo || counterDemo || inventoryDemo || growthDemo || talentDemo || masteryDemo || masterClassDemo || vfxDemo) {
       let saved = null;
       ui.saveManager = {
         save(game) { saved = { ok: true, snapshot: game.serialize(), savedAt: new Date().toISOString() };
@@ -44,7 +45,10 @@
     //   index.html?battle-demo=axe     斧劈砍 / lance 枪戳刺
     //   index.html?battle-demo=bow     弓射箭 / ice 冰魔法 / fire 火魔法
     const demo = params.get('battle-demo') || hashParams.get('battle-demo');
-    if (demo) {
+    if(vfxDemo){
+      const freeze=Number(params.get('vfx-freeze'));
+      global.setTimeout(()=>ui.startTierVfxDemo(vfxDemo,params.has('vfx-freeze')&&Number.isFinite(freeze)?Math.max(0,Math.min(.99,freeze)):null),120);
+    } else if (demo) {
       global.setTimeout(() => ui.startBattleDemo(demo), 120);
     } else if (global.MyGO.EntryScreen && !global.__MYGO_SKIP_ENTRY__) {
       // 正常启动时先显示标题页；调试战斗演出时直接进入战场。
