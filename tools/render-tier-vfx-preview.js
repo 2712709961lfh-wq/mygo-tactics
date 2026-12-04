@@ -27,6 +27,15 @@ for(const name of ['equipment-data','magic-data','inventory','class-data','class
     ctx.fillStyle='rgba(9,16,24,.9)';ctx.fillRect(0,0,576,46);ctx.fillStyle='#f4e4bf';ctx.font='bold 18px Microsoft YaHei';
     ctx.fillText((p.magic?u.weapon.name+' · '+p.label:u.className+' · '+p.label)+' · '+(duration/1000)+'秒',14,28);
   }
+  if(process.argv.includes('--banshee')){
+    const item=spell('banshee'),frames=48,strip=createCanvas(576,324*frames),ctx=strip.getContext('2d');
+    for(let f=0;f<frames;f++){ctx.save();ctx.translate(0,f*324);ctx.beginPath();ctx.rect(0,0,576,324);ctx.clip();render(ctx,item,f*50);ctx.restore();}
+    fs.writeFileSync(path.join(root,'.tmp-banshee.png'),strip.toBuffer('image/png'));
+    const phases=[.36,.46,.56,.58,.66,.82],sheet=createCanvas(1152,972),sc=sheet.getContext('2d');
+    for(let i=0;i<phases.length;i++){sc.save();sc.translate(i%2*576,Math.floor(i/2)*324);sc.beginPath();sc.rect(0,0,576,324);sc.clip();render(sc,item,0,phases[i]);sc.restore();}
+    fs.writeFileSync(path.join(out,'banshee-vfx-stages.png'),sheet.toBuffer('image/png'));
+    assert.equal(JSON.stringify(g.serialize()),before);console.log('Rendered 48 frames and six production Banshee stages without changing game state.');return;
+  }
   for(const [name,items] of Object.entries(groups)){
     const frames=60,strip=createCanvas(1152,648*frames),ctx=strip.getContext('2d');
     for(let f=0;f<frames;f++)for(let i=0;i<items.length;i++){ctx.save();ctx.translate(i%2*576,f*648+Math.floor(i/2)*324);ctx.beginPath();ctx.rect(0,0,576,324);ctx.clip();render(ctx,items[i],f*60);ctx.restore();}

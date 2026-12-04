@@ -27,7 +27,7 @@ function decode(im){
   for(let y=0;y<im.h;y++){assert.equal(raw[y*(stride+1)],1);for(let x=0;x<stride;x++)out[y*stride+x]=(raw[y*(stride+1)+1+x]+(x>=4?out[y*stride+x-4]:0))&255;}return out;
 }
 const emptyActor={x:0,y:0,w:0,h:0,pixels:[],mask:{w:0,h:0,data:[]}},checks=[];
-for(const name of ['sword','double','dance','rift','blood','pillar','meteor','icicle','lightning','tornado','holy','moth']){
+for(const name of ['sword','double','dance','rift','blood','pillar','meteor','icicle','lightning','tornado','holy','moth','banshee_hex','banshee_flames']){
   const s=lib.effects[name],mod=await import(pathToFileURL(path.join(vendor,'src/fx',s.id+'.js'))),inst=createFx(mod,{x:s.origin[0],y:s.origin[1],actor:emptyActor,...s.options});
   const target=Math.min(s.count-2,Math.ceil((s.contact||s.duration*.3)*s.fps)+2);
   for(let f=0;f<=target;f++){const t=Math.min(s.duration,f/s.fps);if(t>inst.t)inst.update(t-inst.t);}

@@ -68,6 +68,19 @@ test('Native contact frames align exactly at 58% and missed spells have no targe
     calls.length=0;F.accents(ctx,spell(data.id),{hit:false},t,142,242,434,242);assert(!calls.some(c=>c[0]==='drawImage'),data.id+' miss has no target impact');
   }
 });
+test('Banshee uses a restrained native curse, flares on contact and leaves no ghost or miss effects',()=>{
+  const u=spell('banshee'),hex=F.library.effects.banshee_hex,deps=F.effectNames(u);
+  assert(deps.includes('banshee_hex')&&deps.includes('banshee_flames'));
+  assert(!deps.includes('ghost')&&!deps.includes('curse'));assert(!F.library.effects.ghost);
+  const contact=Math.floor(hex.contact*hex.fps)+1,rect=hex.frames[contact][1];
+  const hasContact=()=>calls.some(c=>c[0]==='drawImage'&&c[2]===rect[1]&&c[3]===rect[2]&&c[4]===rect[3]&&c[5]===rect[4]);
+  calls.length=0;F.accents(ctx,u,{hit:true},.56,142,242,434,242);assert(!hasContact(),'no premature flare');
+  calls.length=0;F.accents(ctx,u,{hit:true},.58,142,242,434,242);assert(hasContact(),'authored white flare starts at the actual hit');
+  for(const t of [.58,.65,.8,.95]){calls.length=0;F.accents(ctx,u,{hit:false},t,142,242,434,242);assert(!calls.some(c=>c[0]==='drawImage'));}
+  calls.length=0;F.accents(ctx,u,{hit:true},.96,142,242,434,242);assert(!calls.length,'curse and embers end before the scene ends');
+  assert.equal(F.durationOf(u),2350);
+});
+
 test('Caster class signatures differ even when casting the same low-rank spell',()=>{
   const prints=new Set();
   for(const classId of ['mage','warlock','spellblade_soul','black_skywing','archbishop']){

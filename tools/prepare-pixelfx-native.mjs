@@ -76,7 +76,8 @@ add('laser','projectiles/laser-bolt',0,{palette:['#120a33','#2a1b78','#4630c0','
 add('dark_feathers','holy/feather-burst',.1,{palette:violet,glow:'#a082d0'});
 add('moth','critters/butterfly',0,{palette:violet,spots:['#241431','#644078','#a07aa4','#e7c5d5']},2.4);
 add('bat','critters/bat',0,{},2.4);
-add('ghost','critters/ghost',0,{},2.4);
+add('banshee_hex','shadow/hex-sigil',2.6);
+add('banshee_flames','shadow/shadow-flames',0,{},2.4);
 const edge=4096,padding=12,fps=30,pages=[],effects={};
 let pixels=new Uint8ClampedArray(edge*edge*4),cursorX=0,cursorY=0,rowH=0,page=0,usedH=0;
 function flush(){
