@@ -280,10 +280,10 @@
     const point = M.MapProjection.project(this.renderer.projection,(unit.x+.5)*tile,(unit.y+.5)*tile);
     const x = point.x / this.renderer.logicalWidth * board.offsetWidth - viewport.scrollLeft;
     const y = point.y / this.renderer.logicalHeight * board.offsetHeight - viewport.scrollTop;
-    this.mapPeek.classList.toggle('avoids-cursor', enemy ? x < 270 && y < 278 : x < 295 && y > viewport.clientHeight - 145);
+    this.mapPeek.classList.toggle('avoids-cursor', x < 270 && y < 278);
     const fields = this.peekFields;
     if (previous !== unit.id) {
-      this.drawPortrait(fields.portrait, unit, { transparent:enemy });
+      this.drawPortrait(fields.portrait, unit, { transparent:true });
       fields.name.textContent = unit.name;
       if (!global.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         this.peekAnimation?.cancel();
@@ -294,14 +294,15 @@
     fields.weapon.textContent = unit.weapon.name + (unit.acted ? ' · 已行动' : '');
     fields.hp.textContent = unit.hp + '/' + unit.maxHp;
     fields.fill.style.width = clamp(unit.hp / unit.maxHp * 100, 0, 100) + '%';
-    fields.stats.hidden = !enemy;
-    if (enemy) {
-      const combat = M.Combat, map = this.game.map;
-      const stats = [[combat.damageTypeOf(unit.weapon)==='magic'?'魔攻':'物攻',combat.baseAttackOf(unit,map)],
-        ['命中',combat.hitOf(unit)],['守备',combat.defenseOf(unit,map,false)],['魔防',combat.defenseOf(unit,map,true)]];
-      const values = stats.map(([label,value]) => '<span>' + label + ' <b>' + value + '</b></span>').join('');
-      if (fields.stats.innerHTML !== values) fields.stats.innerHTML = values;
-    }
+    const combat = M.Combat, map = this.game.map;
+    const stats = [
+      [combat.damageTypeOf(unit.weapon) === 'magic' ? '魔攻' : '物攻', combat.baseAttackOf(unit,map)],
+      ['命中', combat.hitOf(unit)],
+      ['守备', combat.defenseOf(unit,map,false)],
+      ['魔防', combat.defenseOf(unit,map,true)]
+    ];
+    const values = stats.map(([label,value]) => '<span>' + label + ' <b>' + value + '</b></span>').join('');
+    if (fields.stats.innerHTML !== values) fields.stats.innerHTML = values;
   };
 
   UP.scheduleMinimap = function () {

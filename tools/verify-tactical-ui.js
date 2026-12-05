@@ -30,12 +30,12 @@ async function mapSelection(page) {
  assert(clear.length>0,'there are reachable tiles outside the controls');
  return clear;
 }
-async function unitPoint(page,id){
- return page.evaluate(id=>{
+async function unitPoint(page,id,offsetY=0){
+ return page.evaluate(({id,offsetY})=>{
    const ui=MYGO_UI,u=ui.game.getUnit(id),board=ui.dom.board.getBoundingClientRect(),tile=MyGO.CONFIG.TILE;
-   const p=MyGO.MapProjection.project(ui.renderer.projection,(u.x+.5)*tile,(u.y+.5)*tile);
+   const p=MyGO.MapProjection.project(ui.renderer.projection,(u.x+.5)*tile,(u.y+.5)*tile+offsetY);
    return {x:board.left+p.x/ui.renderer.logicalWidth*board.width,y:board.top+p.y/ui.renderer.logicalHeight*board.height};
- },id);
+ },{id,offsetY});
 }
 async function fillsWindow(page) {
  await page.waitForFunction(()=>{
@@ -116,6 +116,23 @@ try{for(const name of ['index.html','standalone.html']){
  await page.mouse.move(point.x,point.y);
  const peek=page.locator('#unit-peek'),sheet=page.locator('#battle-unit-sheet');
  assert.equal(await peek.getAttribute('data-unit'),'tomori');
+ assert.equal(await peek.getAttribute('data-side'),'player');
+ const stats=peek.locator('#unit-peek-stats > span');
+ const expectedStats=await page.evaluate(()=>{
+   const game=MYGO_UI.game,unit=game.getUnit('tomori'),combat=MyGO.Combat;
+   return ['物攻 '+combat.baseAttackOf(unit,game.map),'命中 '+combat.hitOf(unit),
+     '守备 '+combat.defenseOf(unit,game.map,false),'魔防 '+combat.defenseOf(unit,game.map,true)];
+ });
+ assert.deepEqual(await stats.allTextContents(),expectedStats);
+ assert(await stats.last().isVisible());
+ const caster=await unitPoint(page,'soyo');
+ await page.mouse.move(caster.x,caster.y);
+ assert.equal(await peek.getAttribute('data-unit'),'soyo');
+ assert.match(await stats.first().textContent(),/^魔攻 /);
+ const sprite=await unitPoint(page,'tomori',-25);
+ await page.mouse.move(sprite.x,sprite.y);
+ assert.equal(await peek.getAttribute('data-unit'),'tomori');
+ assert.deepEqual(await stats.allTextContents(),expectedStats);
  assert.equal(await page.evaluate(()=>MYGO_UI.mode),'idle');
  assert(await page.locator('#info-panel').isHidden());
  await preview('hover');
@@ -332,12 +349,12 @@ try{for(const name of ['index.html','standalone.html']){
  await page.keyboard.press('Escape');assert(await page.locator('[data-support-choice="heal"]').isVisible());
  await page.locator('[data-support-choice="heal"]').click();await page.locator('[data-support-target="tomori"]').click();assert(await page.locator('[data-cast-confirm]').isVisible());
  await page.locator('[data-cast-confirm]').click();await page.waitForFunction(()=>!MYGO_UI.busy&&MYGO_UI.mode==='idle');assert.equal(await page.evaluate(()=>MYGO_UI.game.getUnit('soyo').spellUses.heal),9);assert.equal(await page.evaluate(()=>MYGO_UI.game.getUnit('soyo').acted),true);
- // Dance is a separate command for dancers, and refreshes a spent adjacent ally.
+ // The Ghost Dancer's Dance command refreshes a spent adjacent ally.
  await page.evaluate(()=>{
    const ui=MYGO_UI,u=ui.game.getUnit('anon'),t=ui.game.getUnit('tomori');
    const cell=[{x:t.x+1,y:t.y},{x:t.x-1,y:t.y},{x:t.x,y:t.y+1},{x:t.x,y:t.y-1}]
      .find(c=>MyGO.Grid.inBounds(ui.game.map,c.x,c.y)&&!ui.game.unitAt(c.x,c.y));
-   Object.assign(u,cell,{classId:'dancer'});ui.renderer.snapUnit(u);
+   Object.assign(u,cell,{classId:'ghost_dancer'});ui.renderer.snapUnit(u);
    ui.selectUnit(u);ui.enterActionMode();
  });
  await menu.getByRole('button',{name:'跳舞',exact:true}).click();

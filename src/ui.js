@@ -776,7 +776,7 @@
 
     onPointerMove(event) {
       if (this.busy || this.chapterOpen || !this.game.isPlayerPhase() || event.pointerType === 'touch') return;
-      this.focusMapCell(this.eventToCell(event, true));
+      this.focusMapCell(this.eventToCell(event, this.mode !== 'idle'));
     }
 
     focusMapCell(cell, previewAttack = true) {
