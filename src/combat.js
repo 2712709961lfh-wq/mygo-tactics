@@ -129,7 +129,6 @@
   function counterReason(attacker, defender) {
     if (!defender || defender.dead || defender.hp <= 0) return '单位已被击倒';
     if (!defender.weapon || !MyGO.Inventory.usable(defender)) return MyGO.Inventory.sealed(defender)?'沉默中，无法施法':'未装备可用武器或魔法次数耗尽';
-    if (attacker.classId==='saint_fighter'&&attacker.status?.classNoCounter)return '舍身制敌：本场无法反击';
     if (defender.cannotCounter || attacker.preventsCounter || attacker.weapon.preventsCounter) return '反击被封锁';
     const distance = Grid.manhattan(attacker, defender);
     const range = defender.weapon.range;

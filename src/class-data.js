@@ -76,42 +76,42 @@
   const oldMasterIds=rows.master.map(row=>row[0]);
   const customMaster=[
     ['star_swordsman','星之剑士','Star Swordsman','最高级转职证','剑',5,false],
-    ['spellblade_soul','封魔剑魂','Spellblade Soul','首次转职暂未开放','剑、理学、信仰',5,true],
+    ['spellblade_soul','封魔剑魂','Spellblade Soul','首次转职暂未开放','剑',5,false],
     ['saint_fighter','圣斗士','Saint Fighter','最高级转职证','格斗、斧',5,false],
-    ['radiant_ranger','神光游侠','Radiant Ranger','最高级转职证','剑、弓',5,false],
+    ['radiant_ranger','神光游侠','Radiant Ranger','最高级转职证','弓',5,false],
     ['ghost_dancer','鬼舞者','Ghost Dancer','首次转职暂未开放','剑、弓',5,false],
     ['holy_skywing','神圣天翼兵','Holy Skywing','最高级转职证','剑、枪、弓、飞行',7,false],
-    ['black_skywing','黑天翼兵','Black Skywing','最高级转职证','理学、信仰、飞行',7,true],
-    ['archbishop','大主教','Archbishop','最高级转职证','理学、信仰',5,true],
+    ['black_skywing','黑天翼兵','Black Skywing','最高级转职证','黑魔法、暗魔法、飞行',7,true],
+    ['archbishop','大主教','Archbishop','最高级转职证','黑魔法、白魔法',5,true],
     ['tyrant','暴君','Tyrant','首次转职暂未开放','斧',5,false],
-    ['emperor','皇帝','Emperor','最高级转职证','剑、枪',5,false]
+    ['emperor','皇帝','Emperor','最高级转职证','剑、斧、枪',5,false]
   ];
   rows.master.push(...customMaster);
   const lockedIds=new Set(['spellblade_soul','ghost_dancer','tyrant']);
   const customIds=new Set(customMaster.map(row=>row[0]));
   const classSkills={
-    star_swordsman:['星闪','装备剑时，命中与回避＋15。'],
-    spellblade_soul:['魔剑','使用剑攻击时，以目标有效守备与魔防中较低的一项计算伤害；攻击属性仍按武器类型决定。'],
-    saint_fighter:['舍身制敌','主动发动：消耗生命上限10%的HP（向上取整，至少保留1HP），接下来主动发起的一整场交战中敌人无法反击。'],
-    radiant_ranger:['神光步','主动攻击后回避＋15，持续到自己下一次行动；新的主动攻击可重新获得。'],
+    star_swordsman:['星闪','装备剑时，必杀＋10、命中＋15。'],
+    spellblade_soul:['魔剑／剑术精通','魔剑：使用剑攻击时，以目标有效守备与魔防中较低的一项计算伤害；攻击属性仍按武器类型决定。剑术精通：装备剑时命中＋10。'],
+    saint_fighter:['圣拳','装备拳套时，回避＋10。'],
+    radiant_ranger:['狙击／弓术大师','狙击：弓的最大射程＋1。弓术大师：装备弓时命中＋20。'],
     ghost_dancer:['跳舞','让相邻已行动的同伴再次行动，速度、技巧各＋5，持续至本次所属阶段结束；不能对另一名鬼舞者使用。'],
     holy_skywing:['御风','有效速度比敌人高至少7时，对该敌人的命中＋20、回避＋10。'],
-    black_skywing:['黑魔之眼','黑魔法（不含暗魔法）每章使用上限翻倍；命中敌人后施加魔封，使其无法使用任何魔法，持续至目标下一次所属阶段结束。'],
-    archbishop:['神魔加护','白魔法每章使用上限翻倍；使用攻击型白魔法时必杀＋10。'],
+    black_skywing:['黑魔加护','黑魔法、暗魔法每章使用上限为通常的3倍；命中敌人后施加魔封，使其无法使用任何魔法，持续至目标下一次所属阶段结束。不能使用白魔法。'],
+    archbishop:['神魔加护','白魔法每章使用上限翻倍；使用攻击型白魔法时必杀＋10、命中＋10。可使用黑魔法，不能使用暗魔法。'],
     tyrant:['血斩','装备斧时命中＋20；每次斧攻击命中后，回复实际造成HP损失的50%（向下取整）。'],
-    emperor:['后击毙命','作为防守方反击（包括防守追击）时，命中＋15、力量＋5。']
+    emperor:['后击毙命','作为防守方反击（包括防守追击）时，命中＋20、力量＋5。']
   };
   const growthCorrections={
-    star_swordsman:{maxHp:20,str:15,spd:15,dex:15,lck:10},
-    spellblade_soul:{maxHp:15,str:10,mag:10,spd:15,dex:15,res:5},
-    saint_fighter:{maxHp:25,str:20,spd:10,dex:10,def:5},
-    radiant_ranger:{maxHp:10,str:10,mag:5,spd:20,dex:15,lck:10},
-    ghost_dancer:{maxHp:10,str:10,mag:10,spd:20,dex:10,def:5,res:10},
-    holy_skywing:{maxHp:25,str:10,mag:10,spd:15,dex:10,def:5,res:10,lck:10},
-    black_skywing:{maxHp:10,mag:15,spd:15,dex:15,res:5,lck:10},
-    archbishop:{maxHp:10,mag:20,spd:5,dex:10,res:15,lck:5},
-    tyrant:{maxHp:25,str:25,dex:5,def:15},
-    emperor:{maxHp:40,str:10,def:15,res:10}
+    star_swordsman:{maxHp:20,str:10,spd:15,dex:15,def:5,lck:5},
+    spellblade_soul:{maxHp:15,str:10,mag:10,spd:15,dex:15,res:10,lck:5},
+    saint_fighter:{maxHp:20,str:15,spd:10,dex:10,def:5,res:5,lck:5},
+    radiant_ranger:{maxHp:15,str:5,spd:20,dex:10,lck:5},
+    ghost_dancer:{maxHp:10,str:5,mag:5,spd:25,dex:15,res:5},
+    holy_skywing:{maxHp:20,str:10,mag:5,spd:15,dex:10,res:10,lck:10},
+    black_skywing:{maxHp:15,mag:15,spd:10,dex:15,res:10,lck:5},
+    archbishop:{maxHp:15,mag:25,spd:10,dex:5,res:10,lck:5},
+    tyrant:{maxHp:25,str:25,spd:5,dex:5,def:10,res:-5},
+    emperor:{maxHp:35,str:20,dex:5,def:30,spd:-10}
   };
   for(const r of Object.values(growthCorrections))Object.freeze(r);
   const dlc = new Set(['trickster','war_monk','war_cleric','dark_flier','valkyrie']);
@@ -131,7 +131,7 @@
     skill:classSkills[row[0]]?Object.freeze({name:classSkills[row[0]][0],description:classSkills[row[0]][1]}):null,
     requirements:lockedIds.has(row[0])?'Lv.30 · 首次转职暂未开放':row[0]==='dancer'?'舞者转职证':tier.id==='base'?'初始职业，无需转职证':'Lv.'+tier.level+' · '+sealNames[sealFor(row[0],tier.id)]+(row[0]==='dark_bishop'?' · 需暗术师资格':row[0]==='trickster'?' · 需盗贼资格':''),
     specialties:row[4], move:row[5],
-    magic:row[6], gender:row[7] || null, dlc:dlc.has(row[0]),
+    magic:row[6], magicSchools:row[0]==='black_skywing'?Object.freeze(['black','dark']):row[0]==='archbishop'?Object.freeze(['black','faith']):null, gender:row[7] || null, dlc:dlc.has(row[0]),
     movement:flying.has(row[0])?'飞行':cavalry.has(row[0])?'骑乘':'步行',
     tags:Object.freeze([...(cavalry.has(row[0])?['cavalry']:[]),...(flying.has(row[0])?['flying']:[]),...(armored.has(row[0])?['armor']:[])])
   })));
@@ -184,16 +184,19 @@
   }
   function bonus(u,key,context={},foe){
     let n=0;const job=u.classId,sword=u.weapon?.type==='sword',axe=u.weapon?.type==='axe';
-    if(job==='star_swordsman'&&sword&&['hit','avoid'].includes(key))n+=15;
+    if(job==='star_swordsman'&&sword)n+=key==='hit'?15:key==='crit'?10:0;
+    if(job==='spellblade_soul'&&sword&&key==='hit')n+=10;
+    if(job==='saint_fighter'&&u.weapon?.type==='gauntlet'&&key==='avoid')n+=10;
+    if(job==='radiant_ranger'&&u.weapon?.type==='bow'&&key==='hit')n+=20;
     if(job==='holy_skywing'&&['hit','avoid'].includes(key)&&foe&&M.Combat.speedOf(u)-M.Combat.speedOf(foe)>=7)n+=key==='hit'?20:key==='avoid'?10:0;
     if(job==='tyrant'&&axe&&key==='hit')n+=20;
-    if(job==='emperor'&&context.initiatorId&&context.initiatorId!==u.id)n+=key==='hit'?15:key==='str'?5:0;
-    if(job==='archbishop'&&key==='crit'&&u.weapon?.kind==='spell'&&M.Magic.get(u.weapon.id)?.school==='faith'&&!u.weapon.support)n+=10;
-    if(job==='radiant_ranger'&&key==='avoid'&&u.status?.classRangerAvoid&&context.initiatorId!==u.id)n+=15;
+    if(job==='emperor'&&context.initiatorId&&context.initiatorId!==u.id)n+=key==='hit'?20:key==='str'?5:0;
+    if(job==='archbishop'&&['crit','hit'].includes(key)&&u.weapon?.kind==='spell'&&M.Magic.get(u.weapon.id)?.school==='faith'&&!u.weapon.support)n+=10;
     if(u.status?.classDance&&['spd','dex'].includes(key))n+=5;
     return n;
   }
-  function spellCap(u,spell){const base=M.Magic.get(spell.id)?.uses??spell.uses;return base*((u.classId==='black_skywing'&&spell.school==='black'||u.classId==='archbishop'&&spell.school==='faith')?2:1);}
+  function spellCap(u,spell){const data=M.Magic.get(spell.id)||spell,base=data.uses;return base*(u.classId==='black_skywing'&&['black','dark'].includes(data.school)?3:u.classId==='archbishop'&&data.school==='faith'?2:1);}
+  function rangeOf(u,range){return u.classId==='radiant_ranger'&&u.weapon?.type==='bow'?[range[0],range[1]+1]:range;}
   function strikeEffects(a,b,strike){
     strike.classHealing=0;
     if(!strike.hit)return;
@@ -203,7 +206,7 @@
       strike.classHealing=Math.min(a.maxHp-a.hp,Math.floor(actual/2));a.hp+=strike.classHealing;
     }
   }
-  M.Classes = Object.freeze({bonus,spellCap,strikeEffects,growthCorrections:Object.freeze(growthCorrections),tiers, items, paths,apply,restore,
+  M.Classes = Object.freeze({bonus,spellCap,rangeOf,strikeEffects,growthCorrections:Object.freeze(growthCorrections),tiers, items, paths,apply,restore,
     get:id => byId.get(id) || null,
     retired:id => retiredIds.has(id) ? legacyById.get(id) : null,
     forUnit:u => byId.get(u.classId) || (u.side==='enemy' ? legacyById.get(u.classId) : null) || null,

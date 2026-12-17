@@ -342,14 +342,10 @@
     useMasteryAssist(unit,target,id,index){return MyGO.Mastery.useAssist(this,unit,target,id,index);}
 
     classSkillReason(unit){
-      if(!unit||unit.classId!=='saint_fighter'||unit.side!=='player'||unit.dead||unit.hp<=0||unit.acted||unit.escaped||!this.isPlayerPhase()||this.isOver()||this.retreat)return '该角色现在无法发动职业技能';
-      if(unit.status.classNoCounter)return '已发动，等待下一次主动交战';
-      if(unit.hp<=Math.ceil(unit.maxHp*.1))return 'HP不足，发动后必须至少保留1HP';
-      return '';
+      return '当前职业没有可主动发动的固有技能';
     }
     activateClassSkill(unit){
       const reason=this.classSkillReason(unit);if(reason)throw Error(reason);
-      const cost=Math.ceil(unit.maxHp*.1);unit.hp-=cost;unit.status.classNoCounter=1;return {cost};
     }
 
     reclassReason(unit,id){
@@ -424,7 +420,7 @@
     supportTargets(caster,spellId) {
       const s=MyGO.Magic.get(spellId);
       if(!s||!s.support||s.effect==='torch'||!caster||caster.dead||caster.acted||this.phase!==caster.side||
-        !MyGO.Inventory.magicAllowed(caster)||MyGO.Inventory.sealed(caster)||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
+        !MyGO.Inventory.magicAllowed(caster,s)||MyGO.Inventory.sealed(caster)||!caster.learnedSpells.includes(spellId)||!(caster.spellUses[spellId]>0))return [];
       const r=MyGO.Magic.rangeOf(s,caster),d=u=>Grid.manhattan(caster,u);
       if(s.effect==='silence')return this.units.filter(u=>!u.dead&&Grid.hostile(u,caster)&&(caster.side!=='player'||this.isUnitVisible(u))&&u.learnedSpells.length&&d(u)>=r[0]&&d(u)<=r[1]&&!MyGO.Inventory.sealed(u));
       return this.living().filter(u=>!Grid.hostile(u,caster)&&u.id!==caster.id&&d(u)>0&&d(u)<=(s.effect==='warp'?1:r[1])&&
@@ -1013,7 +1009,7 @@
         result.killed = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.defenderId);
         result.attackerKilled = result.strikes.some(s=>s.applied && s.killed && s.defenderId===result.attackerId);
         MyGO.Mastery?.applyEffects(this,result.masteryEffects);
-        if(initiator){initiator.combatArtId=null;if(initiator.classId==='radiant_ranger'&&!initiator.dead)initiator.status.classRangerAvoid=1;}
+        if(initiator)initiator.combatArtId=null;
         result.experience=this.awardCombatExperience(result.strikes,participants);
         result.hpAfterApply = this.getUnit(result.defenderId)?.hp;
         result.attackerHpAfterApply = this.getUnit(result.attackerId)?.hp;

@@ -135,7 +135,7 @@
     if(u.weapon?.type!==a.type||u.weapon.kind==='unarmed'||u.weapon.kind==='spell')return '需要装备对应类别的实体武器';
     if((u.inventory||[]).filter(i=>i.id===u.weapon.id).reduce((n,i)=>n+i.uses,0)<a.cost)return '武器耐久不足（需要'+a.cost+'）';return '';
   }
-  function rangeOf(u){return selectedArt(u)?.range||u.weapon.range;}
+  function rangeOf(u){const art=selectedArt(u);return art?.range?(M.Classes?.rangeOf(u,art.range)||art.range):u.weapon.range;}
   function targetReason(u,t,map){const a=selectedArt(u);if(!a)return '';if(artReason(u,a.id))return artReason(u,a.id);
     if(a.id==='triangle_attack'&&(map.units||[]).filter(f=>f.side===u.side&&!f.dead&&f.hp>0&&!f.escaped&&f.tags?.includes('flying')&&M.Grid.manhattan(f,t)===1).length<3)return '三角攻阵需要3名我方飞行单位相邻目标';return '';
   }

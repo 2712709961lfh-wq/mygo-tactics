@@ -2144,7 +2144,7 @@
         (s.confident?' · 自信者光芒：武器威力×2':'')+
         (s.masteryProcs?.length?' · '+esc(s.masteryProcs.join(' / ')):'')+
         (s.classHealing?' · 血斩回复 '+s.classHealing+' HP':'')+
-        (s.classMagicSeal?' · 黑魔之眼：魔封':'')+
+        (s.classMagicSeal?' · 黑魔加护：魔封':'')+
         (s.masteryHealing?' · 生命吸收回复 '+s.masteryHealing+' HP':'')+
         (s.healed ? ' · 吸取回复 ' + s.healed : '') +
         (s.talentHealed ? ' · 战斗爽回复 ' + s.talentHealed + ' HP' : '') +

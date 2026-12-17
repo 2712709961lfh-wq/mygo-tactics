@@ -31,7 +31,11 @@
   weapons.unarmed=unarmed;
   function item(id){return specialItems.get(id)||E.get(id);}
   function make(id){if(!allowed.has(id))throw Error('该物品尚未开放配置');const e=item(id);return{id,uses:e.uses};}
-  function magicAllowed(u){return !u.classId||!!M.Classes?.forUnit(u)?.magic;}
+  function magicAllowed(u,spell){
+    const job=M.Classes?.forUnit(u);if(u.classId&&!job?.magic)return false;
+    const data=typeof spell==='string'?Magic.get(spell):spell;
+    return !data||!job?.magicSchools||job.magicSchools.includes(data.school);
+  }
   function spellCap(u,s){return M.Classes?.spellCap(u,s)??s.uses;}
   function sealed(u){return !!(u.status?.silence||u.status?.classMagicSeal);}
   // Keep usage debt when leaving a doubled-capacity class. Switching classes
@@ -61,16 +65,19 @@
   function usable(u,w=u.weapon){
     if(!w||w.cannotAttack||w.support)return false;
     if(w.id==='mastery_unarmed')return !!M.Mastery?.canUnarmed(u);
-    if(w.kind==='spell')return magicAllowed(u)&&!sealed(u)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
+    if(w.kind==='spell')return magicAllowed(u,w)&&!sealed(u)&&u.learnedSpells.includes(w.id)&&(u.spellUses[w.id]||0)>0;
     if(!u.inventory)return true; // Pure combat fixtures may supply standalone weapons.
     return u.inventory.some(i=>i.id===w.id&&i.uses>0);
   }
   function options(u){return [...new Set([...u.inventory.filter(i=>i.uses>0&&canEquip(u,weapons[i.id])).map(i=>i.id),
-    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u)&&!Magic.get(id).support&&u.spellUses[id]>0&&!sealed(u))])];}
+    ...(M.Mastery?.canUnarmed(u)?['mastery_unarmed']:[]),...u.learnedSpells.filter(id=>magicAllowed(u,id)&&!Magic.get(id).support&&u.spellUses[id]>0&&!sealed(u))])];}
   function weaponFor(u,id){
     const weapon=weapons[id]||unarmed;
     if(u.trainingSlime&&id==='training_sword')return {...weapon,name:'黏液撞击',might:2,hit:75,crit:0,weight:0};
-    if(weapon.kind!=='spell')return weapon;
+    if(weapon.kind!=='spell'){
+      const range=M.Classes?.rangeOf({...u,weapon},weapon.range)||weapon.range;
+      return range===weapon.range?weapon:{...weapon,range};
+    }
     const range=Magic.rangeOf(weapon,u);
     const uses=spellCap(u,weapon);return uses!==weapon.uses||range.some((n,i)=>n!==weapon.range[i])?{...weapon,range,uses}:weapon;
   }
@@ -113,7 +120,7 @@
   function pack(u){return{inventory:u.inventory.map(i=>({...i})),equippedWeapon:u.equippedWeapon,equippedAccessory:u.equippedAccessory,
     classMastery:M.Mastery?.pack(u),stolenDrops:(u.stolenDrops||[]).slice(),
     classState:{version:1,id:u.classId,certified:(u.certifiedClasses||[u.classId]).filter(Boolean)},mageTrained:!!u.mageTrained,
-    spellLearningVersion,spellCapacityVersion:1,spellOverdraw:Object.fromEntries(Object.entries(u.spellOverdraw||{}).filter(([,n])=>n>0)),learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
+    spellLearningVersion,spellCapacityVersion:2,spellOverdraw:Object.fromEntries(Object.entries(u.spellOverdraw||{}).filter(([,n])=>n>0)),learnedSpells:u.learnedSpells.slice(),spellUses:{...u.spellUses},status:{...u.status}};}
   function validateBag(bag,max=5){
     if(!Array.isArray(bag)||bag.length>max)throw Error('背包格数无效');
     return bag.map(i=>{const e=i&&item(i.id);if(!e||!allowed.has(i.id))throw Error('存档包含未知物品');
@@ -149,15 +156,20 @@
       }
     }
     if(s.learnedSpells.some(id=>!u.learnedSpells.includes(id)&&!legacy.has(id)))throw Error('角色尚未学会该魔法');
-    if(s.spellCapacityVersion!==undefined&&s.spellCapacityVersion!==1)throw Error('存档魔法上限版本无效');
+    if(s.spellCapacityVersion!==undefined&&![1,2].includes(s.spellCapacityVersion))throw Error('存档魔法上限版本无效');
+    // v1 black skywings had black x2 / dark x1. Convert casts already spent,
+    // rather than treating the old remaining charges as a fresh x3 capacity.
+    const oldCap=spell=>s.spellCapacityVersion===2?spellCap(u,spell):s.spellCapacityVersion===1?
+      spell.uses*((u.classId==='black_skywing'&&spell.school==='black'||u.classId==='archbishop'&&spell.school==='faith')?2:1):spell.uses;
     const over=s.spellOverdraw??{};
     if(!over||typeof over!=='object'||Array.isArray(over))throw Error('存档魔法消耗记录无效');
     for(const [id,n] of Object.entries(over)){
-      const spell=Magic.get(id);if(!spell||!s.learnedSpells.includes(id)||!Number.isInteger(n)||n<0||n>spell.uses||n>0&&(s.spellUses?.[id]!==0||spellCap(u,spell)!==spell.uses))throw Error('存档魔法消耗记录无效');
+      const spell=Magic.get(id);if(!spell||!s.learnedSpells.includes(id)||!Number.isInteger(n)||n<0||n>spell.uses*(s.spellCapacityVersion===2?2:1)||n>0&&(s.spellUses?.[id]!==0||oldCap(spell)!==spell.uses))throw Error('存档魔法消耗记录无效');
     }
-    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>(s.spellCapacityVersion===1?spellCap(u,Magic.get(id)):Magic.get(id).uses)))throw Error('存档魔法次数无效');}
+    for(const id of s.learnedSpells){const n=s.spellUses?.[id];if(n!==undefined&&(!Number.isInteger(n)||n<0||n>oldCap(Magic.get(id))))throw Error('存档魔法次数无效');}
     for(const id of u.learnedSpells){const spell=Magic.get(id),cap=spellCap(u,spell),n=s.learnedSpells.includes(id)?s.spellUses?.[id]:undefined;
-      u.spellUses[id]=refresh?cap:(n??cap);u.spellOverdraw[id]=refresh?0:over[id]||0;u._spellCaps[id]=cap;
+      const spent=n===undefined?0:oldCap(spell)-n+(over[id]||0);
+      u.spellUses[id]=refresh?cap:Math.max(0,cap-spent);u.spellOverdraw[id]=refresh?0:Math.max(0,spent-cap);u._spellCaps[id]=cap;
     }
     u.equippedWeapon=s.equippedWeapon;u.equippedAccessory=s.equippedAccessory;
     u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes','classDance','classMagicSeal','classNoCounter','classRangerAvoid']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
@@ -167,8 +179,7 @@
       if(turns!==undefined)u.status.frostSpeedDown=turns;
       if(fresh===1)u.status.frostFresh=1;
     }
-    if(u.classId!=='saint_fighter')delete u.status.classNoCounter;
-    if(u.classId!=='radiant_ranger')delete u.status.classRangerAvoid;
+    delete u.status.classNoCounter;delete u.status.classRangerAvoid;
     M.Talents?.sync(u);
     sync(u);
   }
