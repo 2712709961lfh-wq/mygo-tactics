@@ -10,12 +10,12 @@ function setup(){const g=new M.Game({seed:947}),a=g.getUnit('tomori'),b=g.getUni
   g.units.forEach((u,n)=>Object.assign(u,{x:n%20,y:Math.floor(n/20)+12}));Object.assign(a,{x:4,y:4});Object.assign(b,{x:5,y:4});return{g,a,b};}
 function plain(v){return JSON.parse(JSON.stringify(v));}
 test('九人成长率包含2026-12-17对话调整，来源与全部72项一致',()=>{
-  const expected={tomori:[40,35,35,50,55,40,30,30],anon:[35,35,20,55,50,35,25,35],rana:[35,35,35,50,60,45,30,30],soyo:[30,15,50,50,50,25,20,40],taki:[55,55,25,40,30,35,45,40],xueyue:[30,45,30,40,50,45,25,25],nina:[45,50,20,50,45,35,30,25],nijika:[45,30,35,35,35,50,35,45],subaru:[35,25,60,45,30,50,25,40]};
+  const expected={tomori:[40,35,35,50,55,40,30,30],anon:[35,35,20,55,50,35,25,35],rana:[35,35,35,50,60,45,30,30],soyo:[30,15,50,50,50,25,20,40],taki:[55,55,25,40,30,35,45,40],xueyue:[30,45,30,40,50,45,25,25],nina:[45,50,20,50,45,35,30,25],nijika:[45,30,35,35,35,50,35,45],subaru:[35,25,55,45,30,50,25,40]};
   assert.equal(Object.keys(D.personal).length,9);for(const [id,values] of Object.entries(expected))assert.equal(D.keys.map(k=>D.personal[id].rates[k]).join(','),values.join(','),id);
   const source=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/research/growth-source.json'),'utf8'));
   assert.equal(source.range,'Sheet1!A1:I10');assert.deepEqual(plain(D.personal),source.personal);
   assert.equal(source.updated,'2026-12-17');assert.equal(source.workbookUpdated,'2026-12-04');
-  assert.deepEqual(source.adjustments.rates,{soyo:{maxHp:30,mag:50},taki:{str:55,res:40},tomori:{def:30}});
+  assert.deepEqual(source.adjustments.rates,{soyo:{maxHp:30,mag:50},taki:{str:55,res:40},tomori:{def:30},subaru:{mag:55}});
   assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../',source.source))).digest('hex'),source.sha256);
 });
 test('32个职业成长修正齐全，当前职业实际成长含负修正',()=>{

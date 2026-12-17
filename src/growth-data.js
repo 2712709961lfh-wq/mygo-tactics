@@ -114,7 +114,7 @@
     "rates": {
       "maxHp": 35,
       "str": 25,
-      "mag": 60,
+      "mag": 55,
       "dex": 45,
       "spd": 30,
       "lck": 50,

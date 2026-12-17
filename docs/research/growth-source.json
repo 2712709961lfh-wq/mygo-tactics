@@ -9,7 +9,8 @@
     "rates": {
       "soyo": {"maxHp": 30, "mag": 50},
       "taki": {"str": 55, "res": 40},
-      "tomori": {"def": 30}
+      "tomori": {"def": 30},
+      "subaru": {"mag": 55}
     }
   },
   "sha256": "5be8eba6720062112d360c334ec609ed08c428ec52cfbc5528e72551937e2bee",
@@ -123,7 +124,7 @@
       "rates": {
         "maxHp": 35,
         "str": 25,
-        "mag": 60,
+        "mag": 55,
         "dex": 45,
         "spd": 30,
         "lck": 50,
