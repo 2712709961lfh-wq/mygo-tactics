@@ -50,6 +50,20 @@
       {slot:1, level:LEVEL, upgradeLevel:UPGRADE_LEVEL, ...get(u), active:active(u), upgraded}
     ];
   }
+  // Character sheets show both descriptions while combat and level-ups use list().
+  function detailRows(u) {
+    const [shared, personal] = list(u);
+    if (!personal) return [];
+    const base = data[u.id];
+    return [
+      {name:shared.name, description:shared.description, label:'通用天赋', level:shared.level,
+        unlocked:shared.active, status:shared.active?'已觉醒':'未觉醒'},
+      {name:base.name, description:base.description, label:'个人天赋', level:personal.level,
+        unlocked:personal.active, status:personal.upgraded?'强化前':personal.active?'已觉醒':'未觉醒'},
+      {name:base.name+'+', description:base.upgrade, label:'天赋强化', level:personal.upgradeLevel,
+        unlocked:personal.upgraded, status:personal.upgraded?'已强化':'未强化'}
+    ];
+  }
   function sync(u) {
     const before = u._talentBonuses || {};
     const next = {};
@@ -170,7 +184,7 @@
   }
   function penalty(u,key,amount) { return u.status?.[key] ? amount : 0; }
 
-  M.Talents = Object.freeze({LEVEL, UPGRADE_LEVEL, common, data, get, active, tier, list, sync, penalty,
+  M.Talents = Object.freeze({LEVEL, UPGRADE_LEVEL, common, data, get, active, tier, list, detailRows, sync, penalty,
     healingSpell, rangeBonus, canPreserve, preserveUse, healingAmount, confident, haqiBonus, weaponMight,
     defBonus, resBonus, critBonus, hitBonus, avoidBonus, strBonus, speedBonus,
     magicPenalty, frostPenalty, afterMagic, afterDamage, expireFrost, killHealing, onKill});

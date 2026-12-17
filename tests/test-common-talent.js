@@ -4,7 +4,7 @@ function world(legacy=false){
   const w={console,document:{readyState:'loading'},addEventListener(){}};w.window=w;vm.createContext(w);
   for(const name of ['equipment-data','magic-data','inventory','class-data','class-mastery','config','chapter-three','chapter-four',
     'chapter-five','chapter-six','chapter-seven','chapter-eight','chapter-nine','chapter-ten','rng','growth-data','talents',
-    'growth','grid','pathfinding','combat','game','ui','entry','loadout-ui']){
+    'growth','grid','pathfinding','combat','game','ui','entry','loadout-ui','tactical-ui']){
     let source=fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8');
     if(legacy&&name==='talents')source=source.replace('COMMON_LEVEL = 10','COMMON_LEVEL = 100');
     vm.runInContext(source,w,{filename:name});
@@ -82,11 +82,24 @@ test('低等级旧档仍未习得；转职和跨章保留一次技巧奖励',()=
   const old=world(true),low=new old.Game({seed:12}),u=low.getUnit('tomori');level(u,9,old);
   const h=new M.Game();h.restore(plain(low.serialize()));assert.equal(h.getUnit(u.id).dex,u.dex);assert(!T.active(h.getUnit(u.id),0));
 });
-test('角色资料展示通用天赋和一个可强化的个人天赋',()=>{
-  const g=game(),u=g.getUnit('tomori'),ctx={loadoutTab:'growth',players:()=>[u],selectedUnitId:u.id,dom:{formationDetail:{innerHTML:''}},renderPoseDock(){}};
-  M.EntryScreen.prototype.renderFormationDetail.call(ctx);let html=ctx.dom.formationDetail.innerHTML;
-  for(const text of ['通用天赋','Lv.10觉醒','掌握战斗','命中＋5、技巧＋1','未觉醒','个人天赋','Lv.15','Lv.25','勇气赞歌+'])assert(html.includes(text),text);
-  level(u,10);M.EntryScreen.prototype.renderFormationDetail.call(ctx);html=ctx.dom.formationDetail.innerHTML;assert(html.includes('已觉醒'));
+test('角色资料将基础和强化效果分别列出，并标明是否已强化',()=>{
+  const g=game(),u=g.getUnit('tomori');
+  const ctx={ui:{game:g},players:()=>[u],selectedUnitId:u.id,drawPortrait(){},renderPoseDock(){},
+    dom:{formation:{classList:{toggle(){}}},formationDetail:{innerHTML:'',querySelector(){return null;}}}};
+  for(const [lv,baseStatus,upgradeStatus] of [[9,'未觉醒','未强化'],[15,'已觉醒','未强化'],[25,'强化前','已强化']]){
+    level(u,lv);
+    for(const tab of ['growth','stats']){
+      ctx.loadoutTab=tab;
+      M.EntryScreen.prototype.renderFormationDetail.call(ctx);
+      const html=ctx.dom.formationDetail.innerHTML;
+      for(const text of ['掌握战斗','Lv.10','命中＋5、技巧＋1','Lv.15','Lv.25','命中＋15','命中＋30'])assert(html.includes(text),text);
+      const entries=Array.from(html.matchAll(tab==='stats'?/<details[^>]*>[\s\S]*?<\/details>/g:/<aside[^>]*>[\s\S]*?<\/aside>/g),m=>m[0]);
+      const base=entries.find(row=>row.includes('<strong>勇气赞歌</strong>'));
+      const upgrade=entries.find(row=>row.includes('<strong>勇气赞歌+</strong>'));
+      assert(base?.includes(baseStatus)&&base.includes('命中＋15'));
+      assert(upgrade?.includes(upgradeStatus)&&upgrade.includes('命中＋30'));
+    }
+  }
   assert.equal(T.list(u).map(t=>t.slot).join(','),'0,1');
 });
 (async()=>{

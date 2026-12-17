@@ -31,10 +31,8 @@
   const EP=M.EntryScreen.prototype,baseRender=EP.renderFormationDetail,baseBind=EP.bind;
   function talentSummary(u){
     if(!M.Talents||u.side==='enemy')return '';
-    return M.Talents.list(u).map(t=>'<aside class="class-current"><span>'+(t.slot===0?'通用天赋':'个人天赋')+
-      (t.upgraded?' · Lv.'+t.upgradeLevel+'强化 · 已强化':' · Lv.'+t.level+'觉醒 · '+(t.active?'已觉醒':'未觉醒'))+
-      '</span><strong>'+esc(t.name)+'</strong><p>'+esc(t.description)+'</p>'+
-      (t.upgrade&&!t.upgraded?'<p><strong>Lv.'+t.upgradeLevel+' 强化 · '+esc(t.name)+'+</strong> '+esc(t.upgrade)+'</p>':'')+'</aside>').join('');
+    return M.Talents.detailRows(u).map(t=>'<aside class="class-current"><span>'+esc(t.label)+
+      ' · Lv.'+t.level+' · '+esc(t.status)+'</span><strong>'+esc(t.name)+'</strong><p>'+esc(t.description)+'</p></aside>').join('');
   }
   EP.bind=function(){baseBind.call(this);this.dom.formationDetail.addEventListener('click',e=>{
     const t=e.target.closest('button');if(!t)return;

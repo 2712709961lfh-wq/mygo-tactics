@@ -168,9 +168,8 @@
     const total = C.statTotalOf(u);
     const rows = [['力量',u.str,M.Talents?.strBonus(u,map)||0],['幸运',u.lck,0],['魔力',u.mag,0],['守备',u.def,M.Talents?.defBonus(u)||0],['技巧',u.dex,M.Mastery.bonus(u,'dex')||0],['魔防',u.res,M.Talents?.resBonus(u)||0],['速度',u.spd,M.Mastery.bonus(u,'spd')||0],['移动',u.move,0]];
     const itemRow = (e,slot,equipped=false) => '<div class="sheet-item' + (equipped ? ' is-equipped' : '') + '"><span class="sheet-item-icon">' + icon(e) + '</span><strong>' + esc(e.name) + '</strong><span>' + uses(u,e,slot) + '</span></div>';
-    const talentRows = M.Talents.list(u).map(t => skill(t.name,(t.slot === 0 ? '通用' : '个人') + ' · ' +
-      (t.upgraded ? '已强化' : t.active ? '已觉醒' : 'Lv.' + t.level),
-      t.description + (t.upgrade && !t.upgraded ? ' Lv.'+t.upgradeLevel+'强化：'+t.upgrade : ''),t.active)).join('');
+    const talentRows = M.Talents.detailRows(u).map(t => skill(t.name,
+      'Lv.' + t.level + ' · ' + t.status,t.description,t.unlocked)).join('');
     const abilities = u.masteryEquipped || [];
     const innate=M.Classes.get(u.classId)?.skill;
     const classStates=[['classDance','鬼舞','速度、技巧各＋5。'],['classMagicSeal','魔封','无法使用攻击和辅助魔法，持续至下次所属阶段结束。']].filter(([id])=>u.status[id]).map(([,name,description])=>skill(name,'当前状态',description)).join('');
