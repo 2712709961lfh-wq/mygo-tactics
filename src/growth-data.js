@@ -1,4 +1,4 @@
-/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-04.
+/* Personal growth rates: character assets/角色成长值.xlsx, Sheet1!A1:I10 (%), updated 2026-12-17.
  * Class modifiers: FE3H retained classes + user-defined custom master growths (v5.35.0).
  * Eight supplied stats only; movement and charm are not rolled. */
 (function(global){
@@ -14,7 +14,7 @@
       "dex": 50,
       "spd": 55,
       "lck": 40,
-      "def": 25,
+      "def": 30,
       "res": 30
     }
   },
@@ -47,9 +47,9 @@
   "soyo": {
     "name": "长崎爽世",
     "rates": {
-      "maxHp": 25,
+      "maxHp": 30,
       "str": 15,
-      "mag": 55,
+      "mag": 50,
       "dex": 50,
       "spd": 50,
       "lck": 25,
@@ -61,13 +61,13 @@
     "name": "椎名立希",
     "rates": {
       "maxHp": 55,
-      "str": 50,
+      "str": 55,
       "mag": 25,
       "dex": 40,
       "spd": 30,
       "lck": 35,
       "def": 45,
-      "res": 25
+      "res": 40
     }
   },
   "xueyue": {
