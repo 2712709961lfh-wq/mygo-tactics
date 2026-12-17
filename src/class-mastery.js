@@ -162,7 +162,7 @@
     for(const a of units){const outgoing=strikes.filter(s=>s.attackerId===a.id&&s.hit),targets=[...new Set(outgoing.map(s=>s.defenderId))];
       for(const id of targets){const b=units.find(u=>u.id===id);if(!b||b.hp<=0||b.hpFloor&&b.hp===b.hpFloor)continue;
         const status={};const damaged=outgoing.some(s=>s.defenderId===id&&s.finalDamage>0);
-        if(damaged&&!M.Talents?.immune(b)){if(has(a,'seal_defense'))status.masterySealDef=1;if(has(a,'seal_resistance'))status.masterySealRes=1;}
+        if(damaged){if(has(a,'seal_defense'))status.masterySealDef=1;if(has(a,'seal_resistance'))status.masterySealRes=1;}
         if(has(b,'transmute')&&units.find(u=>u.id===initiatorId)?.side==='enemy'&&outgoing.some(s=>s.defenderId===id&&s.magic))status.masteryTransmute=1;
         const damage=a.id===initiatorId&&has(a,'poison_strike')?Math.min(Math.max(0,b.hp-Math.max(1,b.hpFloor||0)),Math.floor(b.maxHp*.2)):0;
         if(damage||Object.keys(status).length){b.hp-=damage;Object.assign(b.status,status);effects.push({id:b.id,damage,status});}
@@ -193,7 +193,7 @@
   function useAssist(game,u,t,id,itemIndex){
     if(!assistTargets(game,u,id).some(x=>x.id===t?.id))throw Error('战技目标无效或无法行动');
     let moves=[];
-    if(id==='dance'){t.acted=false;t.talentSwapReady=false;t.status.classDance=1;}
+    if(id==='dance'){t.acted=false;t.status.classDance=1;}
     else if(id==='steal'){const i=t.inventory[itemIndex];if(!i||!stealable(t).includes(i))throw Error('该物品不可偷取');u.inventory.push(t.inventory.splice(itemIndex,1)[0]);if(t.drops?.includes(i.id)){t.drops=t.drops.filter(id=>id!==i.id);t.stolenDrops=[...(t.stolenDrops||[]),i.id];}M.Inventory.sync(t);}
     else {moves=assistMoves(game,u,t,id);for(const p of moves){const unit=game.getUnit(p.id);unit.x=p.x;unit.y=p.y;}game.refreshParkDiscovery();}
     game.markActed(u);u.combatArtId=null;M.Inventory.sync(u);

@@ -83,16 +83,17 @@
   /** 展示用闪避值（地形闪避 + 速度回避）。 */
   function avoidOf(unit, map,context={},foe) {
     const terrain = terrainOf(unit, map);
-    return Math.floor(speedOf(unit,context) * C.COMBAT.speedAvoidFactor) + terrain.avoid + (unit.gear?.avoid||0) + (MyGO.Talents?.avoidBonus(unit,foe)||0)+(MyGO.Mastery?.bonus(unit,'avoid',context,foe)||0);
+    const match = talentMatch(unit,foe,map,context);
+    return Math.floor(speedOf(unit,match) * C.COMBAT.speedAvoidFactor) + terrain.avoid + (unit.gear?.avoid||0) + (MyGO.Talents?.avoidBonus(unit,match)||0)+(MyGO.Mastery?.bonus(unit,'avoid',match,foe)||0);
   }
 
   /** 风花雪月：技巧和幸运共同产生暴击，防守方幸运抵消暴击。 */
   function critRateOf(unit,context={},foe) {
-    return Math.floor((dexOf(unit) + ((unit.lck || 0)+(MyGO.Mastery?.bonus(unit,'lck',context)||0))) / 2) + (unit.weapon.crit || 0) + (unit.gear?.crit||0)+(MyGO.Talents?.critBonus(unit,context,foe)||0)+(MyGO.Mastery?.bonus(unit,'crit',context)||0);
+    return Math.floor((dexOf(unit,context) + ((unit.lck || 0)+(MyGO.Mastery?.bonus(unit,'lck',context)||0))) / 2) + (unit.weapon.crit || 0) + (unit.gear?.crit||0)+(MyGO.Talents?.critBonus(unit,context,foe)||0)+(MyGO.Mastery?.bonus(unit,'crit',context)||0);
   }
 
   function critAvoidOf(unit) {
-    return (unit.lck || 0)+(MyGO.Talents?.critAvoidBonus(unit)||0)+(MyGO.Mastery?.bonus(unit,'lck')||0);
+    return (unit.lck || 0)+(MyGO.Mastery?.bonus(unit,'lck')||0);
   }
 
   /** 九项基础属性之和：HP 用上限，排除等级、派生概率及武器/地形加成。 */
@@ -107,11 +108,19 @@
     return Math.max(0, speedOf(unit,context)+(MyGO.Mastery?.bonus(unit,'as',context)||0) - Math.max(0, weight - Math.floor(strOf(unit,map,context) / 5)));
   }
 
-  function penalty(u,key,amount){return MyGO.Talents?.penalty(u,key,amount)??(u.status?.[key]?amount:0);}
-  function speedOf(u,context={}){return Math.max(0,u.spd+(u.gear?.spd||0)+(MyGO.Mastery?.bonus(u,'spd',context)||0)-Math.max(penalty(u,'spdDown',5),penalty(u,'frostSpeedDown',6)));}
+  function talentMatch(unit,foe,map,context) {
+    if (context.ranaAttackSpeedLead !== undefined || !MyGO.Talents || !Grid.hostile(unit,foe)) return context;
+    const rana = unit.id === 'rana' ? unit : foe.id === 'rana' ? foe : null;
+    if (!rana || !MyGO.Talents.active(rana)) return context;
+    const other = rana === unit ? foe : unit;
+    // Test the thresholds before applying Rana's own strength bonus.
+    return {...context, ranaAttackSpeedLead:attackSpeedOf(rana,map,context)-attackSpeedOf(other,map,context)};
+  }
+  function penalty(u,key,amount){return u.status?.[key]?amount:0;}
+  function speedOf(u,context={}){return Math.max(0,u.spd+(u.gear?.spd||0)+(MyGO.Talents?.speedBonus(u,context)||0)+(MyGO.Mastery?.bonus(u,'spd',context)||0)-Math.max(penalty(u,'spdDown',5),MyGO.Talents?.frostPenalty(u)??penalty(u,'frostSpeedDown',6)));}
   function strOf(u,map,context){return (u.str||0)+(MyGO.Talents?.strBonus(u,map,context)||0)+(MyGO.Mastery?.bonus(u,'str',context)||0);}
-  function dexOf(u){return (u.dex||0)+(MyGO.Talents?.dexBonus(u)||0)+(MyGO.Mastery?.bonus(u,'dex')||0);}
-  function hitOf(u,context={},foe){return (u.weapon.absoluteHit?(u.weapon.damageType==='magic'?Math.floor((dexOf(u)+(u.lck||0)+(MyGO.Mastery?.bonus(u,'lck')||0))/2):dexOf(u)):(u.hit||0)+(MyGO.Talents?.dexBonus(u)||0))+(u.weapon.hit||0)+(u.gear?.hit||0)+(MyGO.Talents?.hitBonus(u,context,foe)||0)+(MyGO.Mastery?.bonus(u,'hit',context,foe)||0);}
+  function dexOf(u,context){return (u.dex||0)+(MyGO.Mastery?.bonus(u,'dex',context)||0);}
+  function hitOf(u,context={},foe){return (u.weapon.absoluteHit?(u.weapon.damageType==='magic'?Math.floor((dexOf(u,context)+(u.lck||0)+(MyGO.Mastery?.bonus(u,'lck')||0))/2):dexOf(u,context)):(u.hit||0))+(u.weapon.hit||0)+(u.gear?.hit||0)+(MyGO.Talents?.hitBonus(u,context,foe)||0)+(MyGO.Mastery?.bonus(u,'hit',context,foe)||0);}
 
   function attackStatOf(unit, map, magic, context) {
     return magic ? (unit.mag || 0) + (MyGO.Mastery?.bonus(unit,'mag',context) || 0) : strOf(unit,map,context);
@@ -138,7 +147,7 @@
 
   /** 预告只表示可执行的顺序；实际命中/暴击与死亡截断在 rollRound 决定。 */
   function forecast(attacker, defender, map) {
-    const context={initiatorId:attacker.id};
+    const context=talentMatch(attacker,defender,map,{initiatorId:attacker.id});
     const first = preview(attacker, defender, map,context);
     const reason = counterReason(attacker, defender);
     const counter = reason ? null : preview(defender, attacker, map,context);
@@ -166,13 +175,13 @@
       if(remaining(u)>0&&MyGO.Talents?.canPreserve(u,u.weapon.kind)){step.resourceConditional=true;return true;}
       return false;
     });
-    if(counter&&defender.id==='rana'&&MyGO.Talents?.active(defender,2)&&attacker.side==='enemy'){counter.critAfterDodge=clamp(counter.crit+15,0,100);}
-    const attacks={};
+    if(counter&&defender.id==='rana'&&MyGO.Talents?.active(defender)&&
+      executable.some((s,i)=>s.attackerId===defender.id&&executable.slice(0,i).some(prior=>prior.attackerId===attacker.id))){
+      counter.critAfterDodge=clamp(counter.baseCrit-counter.targetCritAvoid+10,0,100);
+    }
     for(const step of executable){
-      const u=step.attackerId===attacker.id?attacker:defender,p=step.attackerId===attacker.id?first:counter;
-      const extra=MyGO.Talents?.canStackDamage(u)?(attacks[u.id]||0):0;
-      step.damage=p.damage+extra;step.critDamage=p.critDamage+extra*C.COMBAT.critMultiplier;
-      attacks[u.id]=(attacks[u.id]||0)+1;
+      const p=step.attackerId===attacker.id?first:counter;
+      step.damage=p.damage;step.critDamage=p.critDamage;
     }
     return {...first, counter, canCounter:!!counter, counterReason:reason, attackSpeed, defenderAttackSpeed, order:executable,
       attackCount:executable.filter(s=>s.attackerId===attacker.id).length,
@@ -186,7 +195,7 @@
     const units = new Map([...(map.units||[]),attacker,defender].map(u=>[u.id,MyGO.Inventory.copy(u)]));
     const battleMap={...map,units:[...units.values()]};
     const strikes = [];let artPaid=false;
-    const context={initiatorId:attacker.id,dodgedIds:new Set()};
+    const context=talentMatch(attacker,defender,map,{initiatorId:attacker.id,dodgedIds:new Set()});
     if(units.get(defender.id))units.get(defender.id).combatArtId=null;
     for (const step of plan.order) {
       const a = units.get(step.attackerId), b = units.get(step.defenderId);
@@ -202,11 +211,9 @@
       if(a.inventory&&strike.resourceId)MyGO.Inventory.consume(a,a.weapon.id,strike.resourcePreserved,strike.resourceCost||1);
       if(usingArt)artPaid=true;
       strike.healed=MyGO.Inventory.useEffects(a,b,MyGO.Magic.get(a.weapon.id),strike.finalDamage,strike.hit);
-      strike.talentHealed=MyGO.Talents?.onKill(a,b,strike.hit&&strike.hpAfter<=0)||0;
+      strike.talentHealed=MyGO.Talents?.onKill(a,b,strike.hit&&strike.hpAfter<=0,strike.crit)||0;
       b.hp = strike.hpAfter;
-      strike.angel=MyGO.Talents?.onAngel(a,b,strike,battleMap)||null;
       if(!strike.hit&&a.side==='enemy')context.dodgedIds.add(b.id);
-      MyGO.Talents?.onAttack(a,b,strike.weaponType);
       strike.attackerHpAfterStrike=a.hp;
       const reverse = b.id === defender.id ? plan.counter : plan;
       strike.response = reverse;
@@ -232,6 +239,7 @@
   function preview(attacker, defender, map,context={initiatorId:attacker.id}) {
     if (!attacker || !defender) throw new Error('战斗预览缺少单位');
     if (!Grid.hostile(attacker, defender)) throw new Error('不能攻击友军');
+    context = talentMatch(attacker,defender,map,context);
 
     const aw = attacker.weapon;
     const dw = defender.weapon;
@@ -244,7 +252,8 @@
     // ① 武器威力：威力 × 三角克制 × 有效特攻，四舍五入为整数。
     const triMultiplier = triangleMultiplier(triangle);
     const effectiveness = art?.effective?3:effectivenessAgainst(aw, defender);
-    const weaponPower = Math.round((aw.might*(MyGO.Talents?.weaponFactor(attacker,defender)||1)+(art?.might||0)) * triMultiplier * effectiveness);
+    const might = MyGO.Talents?.weaponMight(attacker,defender,context) ?? aw.might;
+    const weaponPower = Math.round((might+(art?.might||0)) * triMultiplier * effectiveness);
 
     // ② 攻击力：对应属性 + 武器威力 + 技能/骑士团等固定修正。
     //    当前角色 atkMod 均为 0，后续加技能时直接写入该字段即可。
@@ -256,11 +265,9 @@
     const terrainDef = magic ? 0 : terrain.def;
     const swordSoul=attacker.classId==='spellblade_soul'&&aw.type==='sword';
     const defense = swordSoul?Math.min(defenseOf(defender,map,false,context),defenseOf(defender,map,true,context)):magic&&aw.ignoreRes?0:defenseOf(defender,map,magic,context);
-    const damageFactor=MyGO.Talents?.counterFactor(attacker,defender,context)||1;
     const baseDamage = Math.max(C.COMBAT.minDamage, attack - defense);
-    const talentDamageBonus=MyGO.Talents?.damageBonus(attacker)||0;
-    const damage = Math.floor(baseDamage*(damageFactor===0.67?67:100)/100*(art?.factor||1))+talentDamageBonus;
-    const critDamage = Math.floor(baseDamage*C.COMBAT.critMultiplier*(damageFactor===0.67?67:100)/100*(art?.factor||1))+talentDamageBonus*C.COMBAT.critMultiplier;
+    const damage = Math.floor(baseDamage*(art?.factor||1));
+    const critDamage = Math.floor(baseDamage*C.COMBAT.critMultiplier*(art?.factor||1));
 
     const targetAvoid = avoidOf(defender,map,context,attacker);
     const rawHit = hitOf(attacker,context,defender)+(art?.hit||0) + triangle * C.TRIANGLE_BONUS.hit - targetAvoid;
@@ -299,10 +306,8 @@
       defenseName: swordSoul?'守备／魔防较低值':magic ? '魔防' : '守备',
       targetAvoid,
       damage,
-      damageFactor,
-      talentDamageBonus,
       haqiBonus:MyGO.Talents?.haqiBonus(attacker,context,defender)||0,
-      confident:!!MyGO.Talents?.confident(attacker,defender),
+      confident:!!MyGO.Talents?.confident(attacker,defender,context),
       hit,
       baseCrit,
       targetCritAvoid,
@@ -352,8 +357,8 @@
   /** 返回某单位站上当前地形后的防御值，供信息面板展示。 */
   function defenseOf(unit, map, magic,context={}) {
     const terrain = terrainOf(unit, map);
-    const guard=MyGO.Talents?.guardBonus(unit,map)||0;
-    return magic ? Math.max(0,unit.res+(unit.gear?.res||0)+(unit.status?.ward||0)+guard+(MyGO.Mastery?.bonus(unit,'res',context)||0)-Math.max(penalty(unit,'talentResDown',5),penalty(unit,'masterySealRes',6))) : Math.max(0,unit.def+(unit.gear?.def||0)+guard+(MyGO.Talents?.defBonus(unit)||0)+(MyGO.Mastery?.bonus(unit,'def',context)||0)-Math.max(penalty(unit,'defDown',5),penalty(unit,'talentResDown',5),penalty(unit,'masterySealDef',6))) + terrain.def;
+    const talentPenalty = MyGO.Talents?.magicPenalty(unit) || 0;
+    return magic ? Math.max(0,unit.res+(unit.gear?.res||0)+(unit.status?.ward||0)+(MyGO.Talents?.resBonus(unit)||0)+(MyGO.Mastery?.bonus(unit,'res',context)||0)-Math.max(talentPenalty,penalty(unit,'masterySealRes',6))) : Math.max(0,unit.def+(unit.gear?.def||0)+(MyGO.Talents?.defBonus(unit)||0)+(MyGO.Mastery?.bonus(unit,'def',context)||0)-Math.max(penalty(unit,'defDown',5),talentPenalty,penalty(unit,'masterySealDef',6))) + terrain.def;
   }
 
   MyGO.Combat = {

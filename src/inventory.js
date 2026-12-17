@@ -172,11 +172,16 @@
       u.spellUses[id]=refresh?cap:Math.max(0,cap-spent);u.spellOverdraw[id]=refresh?0:Math.max(0,spent-cap);u._spellCaps[id]=cap;
     }
     u.equippedWeapon=s.equippedWeapon;u.equippedAccessory=s.equippedAccessory;
-    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','talentResDown','masteryDance','masteryTransmute','masterySealDef','masterySealRes','classDance','classMagicSeal','classNoCounter','classRangerAvoid']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
+    u.status={};if(!refresh)for(const k of ['defDown','spdDown','moveDown','silence','ward','poison','masteryDance','masteryTransmute','masterySealDef','masterySealRes','classDance','classMagicSeal','classNoCounter','classRangerAvoid']){const n=s.status?.[k];if(Number.isInteger(n)&&n>0&&n<=7)u.status[k]=n;}
     if(!refresh){
-      const turns=s.status?.frostSpeedDown,fresh=s.status?.frostFresh;
-      if((turns!==undefined&&![1,2].includes(turns))||(fresh!==undefined&&(fresh!==1||turns===undefined)))throw Error('存档冰霜剑气状态无效');
-      if(turns!==undefined)u.status.frostSpeedDown=turns;
+      const turns=s.status?.frostSpeedDown,fresh=s.status?.frostFresh,strength=s.status?.frostStrength;
+      const magicPenalty=s.status?.talentResDown;
+      if(magicPenalty===2)u.status.talentResDown=5; // Old saves stored a flag rather than the penalty.
+      else if([3,5].includes(magicPenalty))u.status.talentResDown=magicPenalty;
+      if((turns!==undefined&&![1,2].includes(turns))||
+        (fresh!==undefined&&(fresh!==1||turns===undefined))||
+        (strength!==undefined&&(![6,10].includes(strength)||turns===undefined)))throw Error('存档冰霜剑意状态无效');
+      if(turns!==undefined){u.status.frostSpeedDown=turns;u.status.frostStrength=strength??6;}
       if(fresh===1)u.status.frostFresh=1;
     }
     delete u.status.classNoCounter;delete u.status.classRangerAvoid;
@@ -198,7 +203,7 @@
   }
   function useEffects(a,b,s,damage,hit){
     if(!hit||!s)return 0;
-    if(['defDown','spdDown','moveDown','silence'].includes(s.effect)&&!(s.effect!=='silence'&&M.Talents?.immune(b)))b.status[s.effect]=1;
+    if(['defDown','spdDown','moveDown','silence'].includes(s.effect))b.status[s.effect]=1;
     const heal=s.effect==='drain'?drainHealing(a.hp,a.maxHp,b.hp,damage):0;
     a.hp+=heal;return heal;
   }

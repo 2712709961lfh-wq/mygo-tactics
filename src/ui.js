@@ -1205,12 +1205,12 @@
           (unit.side==='player'?'<span>EXP <b>'+(unit.level>=99?'MAX':unit.exp+' / '+MyGO.Growth.required(unit.level))+'</b></span>':'') +
           (unit.tags.includes('flying')?'<span>可越水 · 弓特效弱点</span>':'') + '</div>',
         '<div class="stat-grid">',
-        '  <div class="stat' + (magic ? '' : ' accent') + '"><i>力量</i><b>' + unit.str + ((MyGO.Talents?.strBonus(unit,this.game.map)||0)?'<small>+'+MyGO.Talents.strBonus(unit,this.game.map)+' '+(unit.id==='xueyue'?'剑意':'护灯')+'</small>':'') + '</b></div>',
+        '  <div class="stat' + (magic ? '' : ' accent') + '"><i>力量</i><b>' + (unit.str+(MyGO.Talents?.strBonus(unit)||0)) + '</b></div>',
         '  <div class="stat' + (magic ? ' accent' : '') + '"><i>魔力</i><b>' + unit.mag + '</b></div>',
         '  <div class="stat"><i>速度</i><b>' + unit.spd + '</b></div>',
-        '  <div class="stat"><i>守备</i><b>' + unit.def + (!magic && terrain.def ? '<small>+' + terrain.def + '</small>' : '') + '</b></div>',
-        '  <div class="stat"><i>魔防</i><b>' + unit.res + '</b></div>',
-        '  <div class="stat"><i>技巧</i><b>' + unit.dex + ((MyGO.Talents?.dexBonus(unit)||0)?'<small>+3 天赋</small>':'') + '</b></div>',
+        '  <div class="stat"><i>守备</i><b>' + (unit.def+(MyGO.Talents?.defBonus(unit)||0)) + (!magic && terrain.def ? '<small>+' + terrain.def + '</small>' : '') + '</b></div>',
+        '  <div class="stat"><i>魔防</i><b>' + (unit.res+(MyGO.Talents?.resBonus(unit)||0)) + '</b></div>',
+        '  <div class="stat"><i>技巧</i><b>' + unit.dex + '</b></div>',
         '  <div class="stat warm"><i>幸运</i><b>' + unit.lck + '</b></div>',
         '  <div class="stat"><i>移动</i><b>' + unit.move + '</b></div>',
         '</div>',
@@ -1414,6 +1414,7 @@
         const conditional = !!(strike.resourceConditional||strike.classSealConditional);
         const omitted = stopped;
         let healed = 0;
+        let killHealing = 0;
         if (!omitted && !conditional) {
           attempts.set(strike.attackerId,attempts.get(strike.attackerId)+1);
           if (stats.hit > 0) {
@@ -1427,12 +1428,18 @@
             const floor = receiver.hpFloor || 0;
             hp.set(receiver.id,Math.max(floor,receiverHp-strike.damage));
             stopped = strike.damage > 0 && hp.get(receiver.id) === floor;
+            if (stopped && floor === 0) {
+              const dealerHp = hp.get(dealerId);
+              killHealing = MyGO.Talents?.killHealing(units.get(dealerId),receiver,false,dealerHp) || 0;
+              hp.set(dealerId,dealerHp+killHealing);
+            }
           }
         }
         return '<li class="forecast-step" data-side="' + (initiates?'player':'enemy') + '" data-damage="' + strike.damage +
           '"' + (omitted?' data-omitted="true"':'') + '><span class="forecast-index">' + (index+1) + '</span><span>' +
           (initiates?'我方':'敌方') + ' · ' + stepNames[strike.kind] +
           (healed > 0 ? ' <span class="forecast-drain" title="吸取回复">＋' + healed + '</span>' : '') +
+          (killHealing > 0 ? ' <span class="forecast-drain" title="战斗爽回复">＋' + killHealing + '</span>' : '') +
           (omitted?' <small>中止</small>':strike.classSealConditional?' <small>前击未命中时</small>':conditional?' <small>有条件</small>':'') +
           '</span><strong>−' + strike.damage + '</strong><span>' + stats.hit + '%</span><span>' + stats.crit + '%</span></li>';
       }).join('');
@@ -1762,10 +1769,10 @@
       await this.showResultModal(result, isEnemy);
       const applied = this.game.applyCombat(result);
       for(const id of new Set(applied.strikes.filter(s=>s.applied&&s.talentResDown).map(s=>s.defenderId))){
-        const u=this.game.getUnit(id);this.renderer.floatText('魔力打击 · 魔防／守备−5',u.x,u.y-0.65,'#cdb4f4',10);
+        const u=this.game.getUnit(id);this.renderer.floatText('魔力觉醒 · 守备／魔防−'+u.status.talentResDown,u.x,u.y-0.65,'#cdb4f4',10);
       }
       for(const id of new Set(applied.strikes.filter(s=>s.applied&&s.frostApplied).map(s=>s.defenderId))){
-        const u=this.game.getUnit(id);this.renderer.floatText('冰霜剑气 · 速度−6',u.x,u.y-0.65,'#a6e8ff',10);
+        const u=this.game.getUnit(id);this.renderer.floatText('冰霜剑意 · 速度−'+u.status.frostStrength,u.x,u.y-0.65,'#a6e8ff',10);
       }
 
       for (const strike of applied.strikes.filter(s=>s.applied)) {
@@ -1776,9 +1783,6 @@
         if(strike.masteryHealing){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('生命吸收 +'+strike.masteryHealing,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.talentHealed){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('战斗爽 +'+strike.talentHealed,actor.x,actor.y-0.5,'#bcebd7',11);}
         if(strike.resourcePreserved){const actor=this.game.getUnit(strike.attackerId);this.renderer.floatText('幸运女孩 · 未消耗次数',actor.x,actor.y-0.8,'#f5d7eb',10);}
-        if(strike.angel){
-          for(const c of strike.angel.healing){const u=this.game.getUnit(c.id);this.renderer.floatText('天使 +'+c.amount,u.x,u.y-0.5,'#bcebd7',11);}
-        }
         if (strike.hit) {
           this.renderer.flash(target.id, strike.crit ? 'rgba(255, 209, 102, 0.72)' : 'rgba(255, 80, 110, 0.65)', 380);
           this.renderer.floatText('-' + strike.finalDamage, target.x, target.y, strike.crit ? '#ffe08a' : '#ff8fa4', strike.crit ? 12 : 10);
@@ -1848,7 +1852,7 @@
         }).join('') + '</dl>' : '';
         const awakenings = level?.awakenings || (level?.awakened?[level.awakened]:[]);
         const perks = awakenings.map(talent => '<p><strong>' +
-          (talent.slot === 0 ? '通用天赋觉醒' : '个人天赋' + talent.slot + '觉醒') + ' · ' + esc(talent.name) + '</strong> ' +
+          (talent.slot === 0 ? '通用天赋觉醒' : talent.upgraded ? '个人天赋强化' : '个人天赋觉醒') + ' · ' + esc(talent.name) + '</strong> ' +
           esc(talent.description) + '</p>').join('') + (level?.learned?.length ?
           '<p><strong>习得魔法</strong> ' + level.learned.map(id=>esc(MyGO.Magic.get(id).name)).join('、') + '</p>' : '');
         const masteryDetails = mastery?.unlocked?.length ? '<section class="growth-map-unlocks"><h3>' +
@@ -2140,17 +2144,15 @@
       const rows = result.strikes.map((s,i) => '<div class="exchange-strike ' + (s.attackerSide !== 'enemy' ? 'is-player' : 'is-enemy') + '">' +
         '<span class="exchange-order">' + (i+1) + '</span><div><strong>' + label[s.kind] + ' · ' + esc(s.attackerName) +
         '</strong><small>→ ' + esc(s.defenderName) + ' · ' + esc(s.weaponName) + ' · 命中 ' + s.hitChance + '% · 暴击 ' + s.critChance + '%' +
-        (s.haqiBonus?' · 哈气：必杀＋15':'')+
-        (s.confident?' · 自信者光芒：武器威力×2':'')+
+        (s.haqiBonus?' · 哈气幸运猫 · 必杀＋'+s.haqiBonus:'')+
+        (s.confident?' · 自信者光芒':'')+
         (s.masteryProcs?.length?' · '+esc(s.masteryProcs.join(' / ')):'')+
         (s.classHealing?' · 血斩回复 '+s.classHealing+' HP':'')+
         (s.classMagicSeal?' · 黑魔加护：魔封':'')+
         (s.masteryHealing?' · 生命吸收回复 '+s.masteryHealing+' HP':'')+
         (s.healed ? ' · 吸取回复 ' + s.healed : '') +
         (s.talentHealed ? ' · 战斗爽回复 ' + s.talentHealed + ' HP' : '') +
-        (s.talentDamageBonus ? ' · 拳拳到肉：伤害＋' + s.talentDamageBonus*(s.crit?MyGO.CONFIG.COMBAT.critMultiplier:1) : '') +
-        (s.resourcePreserved ? ' · 幸运女孩：未消耗次数' : '') +
-        (s.angel ? ' · 天使：'+s.angel.healing.map(c=>esc(this.game.getUnit(c.id)?.name||c.id)+'＋'+c.amount+' HP').join('、') : '') + '</small></div>' +
+        (s.resourcePreserved ? ' · 幸运女孩 · 保留次数' : '') + '</small></div>' +
         '<b class="' + (s.crit ? 'crit-text' : s.hit ? 'dmg-text' : 'miss-text') + '">' +
         (s.hit ? (s.crit ? '暴击 ' : '') + s.finalDamage : 'MISS') + '</b></div>').join('');
       const hp = (name,before,after,max) => '<div class="result-hpbar"><div class="result-hp-label"><span>' + esc(name) +

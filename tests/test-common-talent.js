@@ -6,8 +6,7 @@ function world(legacy=false){
     'chapter-five','chapter-six','chapter-seven','chapter-eight','chapter-nine','chapter-ten','rng','growth-data','talents',
     'growth','grid','pathfinding','combat','game','ui','entry','loadout-ui']){
     let source=fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8');
-    if(legacy&&name==='talents')source=source.replace('return [0,1,2,3].filter','return [1,2,3].filter')
-      .replace('(active(u,0)?5:0)','0');
+    if(legacy&&name==='talents')source=source.replace('COMMON_LEVEL = 10','COMMON_LEVEL = 100');
     vm.runInContext(source,w,{filename:name});
   }
   return w.MyGO;
@@ -43,7 +42,7 @@ test('所有实体武器和攻击魔法额外命中5，技巧另按原有公式�
     u.weapon=weapon;const skill=11;
     const expected=weapon.damageType==='magic'?Math.floor((skill+4)/2):skill;
     assert.equal(C.hitOf(u),(weapon.hit||0)+expected+5,weapon.id);
-    assert.equal(C.critRateOf(u),Math.floor((skill+4)/2)+(weapon.crit||0)+(weapon.type==='bow'?10:0),weapon.id);
+    assert.equal(C.critRateOf(u),Math.floor((skill+4)/2)+(weapon.crit||0),weapon.id);
   }
   u.weapon={type:'sword',hit:60};u.hit=20;assert.equal(C.hitOf(u),85);
 });
@@ -76,19 +75,19 @@ test('旧档所有已达等级角色补发技巧一次，原等级经验成长�
   }
   const current=plain(h.serialize()),j=game();j.restore(current);assert.deepEqual(plain(j.serialize()),current);
 });
-test('低等级旧档仍未习得；转职和跨章保留一次奖励并与个人天赋技巧叠加',()=>{
-  const g=game(),a=level(g.getUnit('anon'),25);assert.equal(a._talentBonuses.dex,6);
+test('低等级旧档仍未习得；转职和跨章保留一次技巧奖励',()=>{
+  const g=game(),a=level(g.getUnit('anon'),25);assert.equal(a._talentBonuses.dex,1);
   const dex=a.dex;M.Classes.apply(a,'archer');T.sync(a);assert.equal(a.dex,dex);
   const next=new M.Game({stage:10,recruited:g.recruited,loadout:g.exportLoadout(),seed:2});next.completeTenthIntro();assert.equal(next.getUnit(a.id).dex,dex);
   const old=world(true),low=new old.Game({seed:12}),u=low.getUnit('tomori');level(u,9,old);
   const h=new M.Game();h.restore(plain(low.serialize()));assert.equal(h.getUnit(u.id).dex,u.dex);assert(!T.active(h.getUnit(u.id),0));
 });
-test('角色资料展示10级通用天赋及状态，原个人天赋编号不变',()=>{
+test('角色资料展示通用天赋和一个可强化的个人天赋',()=>{
   const g=game(),u=g.getUnit('tomori'),ctx={loadoutTab:'growth',players:()=>[u],selectedUnitId:u.id,dom:{formationDetail:{innerHTML:''}},renderPoseDock(){}};
   M.EntryScreen.prototype.renderFormationDetail.call(ctx);let html=ctx.dom.formationDetail.innerHTML;
-  for(const text of ['通用天赋','Lv.10觉醒','掌握战斗','命中＋5、技巧＋1','未觉醒','个人天赋1','个人天赋2','个人天赋3'])assert(html.includes(text),text);
+  for(const text of ['通用天赋','Lv.10觉醒','掌握战斗','命中＋5、技巧＋1','未觉醒','个人天赋','Lv.15','Lv.25','勇气赞歌+'])assert(html.includes(text),text);
   level(u,10);M.EntryScreen.prototype.renderFormationDetail.call(ctx);html=ctx.dom.formationDetail.innerHTML;assert(html.includes('已觉醒'));
-  assert.equal(T.list(u).map(t=>t.slot).join(','),'0,1,2,3');
+  assert.equal(T.list(u).map(t=>t.slot).join(','),'0,1');
 });
 (async()=>{
   const g=game(),u=g.getUnit('tomori');level(u,9);const r=G.award(u,G.required(9)-u.exp),ui=Object.create(M.UI.prototype);let html='';

@@ -32,7 +32,11 @@ test('Palace marker distinguishes new chapter-ten saves from old chapter-ten reh
 });
 test('Chapter nine clear imports Subaru growth, latest talents, money and equipment exactly once',()=>{
  const old=new M.Game({stage:10,recruited:['xueyue','nina']});old.completeTenthIntro();const s=old.getUnit('subaru');while(s.level<20)M.Growth.award(s,M.Growth.required(s.level));s.exp=17;old.gold=7777;old.rewardedChapters=[9];old.shopPurchases={intermediate_seal:1};
- const g=fresh({recruited:old.recruited,loadout:old.exportLoadout()});assert.equal(g.livingCount('player'),9);assert.equal(g.getUnit('subaru').level,20);assert.equal(g.getUnit('subaru').exp,17);assert.equal(M.Magic.rangeOf(M.Magic.get('fire'),g.getUnit('subaru'))[1],3);assert.equal(g.gold,7777);assert.equal(g.shopChapter,10);assert.equal(Object.keys(g.shopPurchases).length,0);assert.deepEqual(plain(g.rewardedChapters),[9]);
+ const g=fresh({recruited:old.recruited,loadout:old.exportLoadout()}),subaru=g.getUnit('subaru');
+ assert.equal(g.livingCount('player'),9);assert.equal(subaru.level,20);assert.equal(subaru.exp,17);
+ assert.equal(M.Talents.get(subaru).name,'幸运女孩');assert.equal(M.Talents.tier(subaru),1);
+ assert.equal(M.Magic.rangeOf(M.Magic.get('fire'),subaru)[1],2);
+ assert.equal(g.gold,7777);assert.equal(g.shopChapter,10);assert.equal(Object.keys(g.shopPurchases).length,0);assert.deepEqual(plain(g.rewardedChapters),[9]);
  g.palaceIntroSeen=true;hit(g,'gilded_cavalier');assert.equal(g.gold,9777);assert.deepEqual(plain(reload(g).rewardedChapters),[9,10]);
 });
 test('Palace survives wounded, grown, withdrawn and absent companions in saved progress',()=>{

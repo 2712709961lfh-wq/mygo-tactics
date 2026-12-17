@@ -125,7 +125,6 @@
       _walking: false,
       _spritePhase: (template.x * 7 + template.y * 13) % 8,
       acted: false,
-      talentAttackCount:0,
       dead: false
     };
     MyGO.Inventory.init(unit, template);
@@ -212,7 +211,7 @@
       const party=this.units.filter(u=>u.side==='player');
       this.rehearsalFirstDefeated=this.units.filter(u=>u.side==='enemy'&&u.dead).length;
       for(const u of party){
-        Object.assign(u,C.STAGE_TEN.spawns[u.id],{acted:!!u.dead,talentSwapReady:false,talentAttacked:false,facing:'up'});
+        Object.assign(u,C.STAGE_TEN.spawns[u.id],{acted:!!u.dead,facing:'up'});
         delete u._walking;delete u._summonAlpha;
       }
       this.stage=10;this.mission=C.STAGE_TEN;
@@ -452,18 +451,16 @@
       const changes=[];
       for(const u of affected){
         if(['heal','fortify'].includes(s.effect)){const amount=Math.min(u.maxHp-u.hp,MyGO.Magic.healAmount(s,caster));u.hp+=amount;changes.push({id:u.id,amount});}
-        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','masterySealDef','masterySealRes','classMagicSeal'])delete u.status[k];
+        if(s.effect==='restore')for(const k of ['defDown','spdDown','moveDown','silence','talentResDown','frostSpeedDown','frostFresh','frostStrength','masterySealDef','masterySealRes','classMagicSeal'])delete u.status[k];
         if(s.effect==='ward')u.status.ward=7;
         if(s.effect==='silence'){u.status.silence=1;this.alertGroup(u);}
         if(['warp','rescue'].includes(s.effect))this.setUnitPosition(u.id,destination.x,destination.y);
         MyGO.Inventory.sync(u);
       }
-      const talentHealing=MyGO.Talents?.onSupport(caster,s,changes)||0;
-      if(talentHealing)changes.push({id:caster.id,amount:talentHealing,talent:'同心'});
       this.markActed(caster);MyGO.Inventory.sync(caster);
       let growth=this.isTraining?null:MyGO.Growth.award(caster,MyGO.Growth.supportExp(caster,spellId,this.turn));
       if(MyGO.Mastery)growth=MyGO.Mastery.attachReport(caster,growth,MyGO.Mastery.award(caster,this.masteryMultiplier??1));
-      return {spell:s,changes,talentHealing,resourcePreserved,affected:affected.map(u=>u.id).concat(talentHealing?[caster.id]:[]),experience:growth?[growth]:[]};
+      return {spell:s,changes,resourcePreserved,affected:affected.map(u=>u.id),experience:growth?[growth]:[]};
     }
 
     expireStatuses(side) {
@@ -766,23 +763,13 @@
 
     markActed(unit,attacked=false) {
       if(!unit)return;
-      unit.combatArtId=null;unit.talentAttacked=!!unit.talentAttacked||attacked;
-      unit.talentSwapReady=false;
+      unit.combatArtId=null;
       unit.acted=true;
       if(!attacked)delete unit.status.classRangerAvoid;
     }
 
     resetActed(side) {
-      for (const unit of this.living(side)){unit.acted=false;unit.talentAttacked=false;unit.talentSwapReady=false;}
-    }
-
-    // Compatibility entry points for older saves and consumers. The swap talent was replaced.
-    talentSwapTargets(){return [];}
-
-    talentSwap(){throw Error('幸福者退让已替换为自信者光芒，无法交换位置');}
-
-    skipTalentSwap(unit){
-      if(unit?.id==='anon')unit.talentSwapReady=false;
+      for (const unit of this.living(side)) unit.acted=false;
     }
 
     /** 打开庭院大门，并同步地图格。返回是否是第一次打开。 */
@@ -984,7 +971,6 @@
       if (result.applied) throw new Error('该战斗结果已结算');
       if (result.strikes) {
         const initiator=this.getUnit(result.attackerId);
-        if(initiator?.side==='player'&&this.phase==='player'){initiator.talentAttacked=true;initiator.talentSwapReady=false;}
         if(initiator){delete initiator.status.classRangerAvoid;delete initiator.status.classNoCounter;}
         const participants=[result.attackerId,result.defenderId].map(id=>this.getUnit(id)).filter(Boolean).map(u=>({...u}));
         for (const strike of result.strikes) {
@@ -1001,8 +987,8 @@
         }
         for(const strike of result.strikes.filter(s=>s.applied)){
           const a=this.getUnit(strike.attackerId),b=this.getUnit(strike.defenderId);
-          strike.talentResDown=!!(a&&b&&MyGO.Talents?.afterMagic(a,b,strike.hit,strike.magic));
-          strike.frostApplied=!!(a&&b&&MyGO.Talents?.afterDamage(a,b,Math.max(0,strike.hpBeforeApply-strike.hpAfterApply),strike.hit,this.phase,strike.weaponType||strike.weaponSnapshot?.type||a.weapon?.type));
+          strike.talentResDown=a&&b?MyGO.Talents?.afterMagic(a,b,strike.hit,strike.magic)||0:0;
+          strike.frostApplied=a&&b?MyGO.Talents?.afterDamage(a,b,Math.max(0,strike.hpBeforeApply-strike.hpAfterApply),strike.hit,this.phase,strike.weaponType||strike.weaponSnapshot?.type||a.weapon?.type)||0:0;
         }
         result.applied = true;
         result.hpBeforeApply = result.defenderHp;
@@ -1021,9 +1007,6 @@
         return { ...result, killed: false, skipped: true };
       }
       const attacker = this.getUnit(result.attackerId);
-      if(!deferExperience&&attacker?.side==='player'&&this.phase==='player'&&!['counter','followup'].includes(result.kind)){
-        attacker.talentAttacked=true;attacker.talentSwapReady=false;
-      }
       const participants=[attacker,defender].filter(Boolean).map(u=>({...u}));
       if(result.resourceId && attacker) {
         MyGO.Inventory.consume(attacker,result.resourceId,result.resourcePreserved,result.resourceCost||1);
@@ -1046,9 +1029,7 @@
         defender.acted = true;
         if (this.stage === 3 && defender.id === 'nina') this.ninaLost = true;
       }
-      result.talentHealed=attacker?(MyGO.Talents?.onKill(attacker,defender,killed)||0):0;
-      result.angel=attacker?(MyGO.Talents?.onAngel(attacker,defender,result,this.map)||null):null;
-      if(attacker)MyGO.Talents?.onAttack(attacker,defender,result.weaponType||result.weaponSnapshot?.type||attacker.weapon?.type);
+      result.talentHealed=attacker?(MyGO.Talents?.onKill(attacker,defender,killed,result.crit)||0):0;
       result.applied = true;
       result.hpBeforeApply = before;
       result.hpAfterApply = defender.hp;
@@ -1071,8 +1052,8 @@
         }
       }
       if(attacker)MyGO.Inventory.sync(attacker);
-      if(!deferExperience&&attacker)result.talentResDown=!!MyGO.Talents?.afterMagic(attacker,defender,result.hit,result.magic);
-      if(!deferExperience&&attacker)result.frostApplied=!!MyGO.Talents?.afterDamage(attacker,defender,Math.max(0,before-defender.hp),result.hit,this.phase,result.weaponType||result.weaponSnapshot?.type||attacker.weapon?.type);
+      if(!deferExperience&&attacker)result.talentResDown=MyGO.Talents?.afterMagic(attacker,defender,result.hit,result.magic)||0;
+      if(!deferExperience&&attacker)result.frostApplied=MyGO.Talents?.afterDamage(attacker,defender,Math.max(0,before-defender.hp),result.hit,this.phase,result.weaponType||result.weaponSnapshot?.type||attacker.weapon?.type)||0;
       MyGO.Inventory.sync(defender);
       this.checkOutcome();
       if(!deferExperience)result.experience=this.awardCombatExperience([result],participants);
@@ -1157,7 +1138,6 @@
       if (this.isOver()) return false;
       this.expireStatuses('enemy');
       for(const u of this.units)delete u.status.talentResDown;
-      for(const u of this.units)u.talentAttackCount=0;
       this.decayWard('player');
       this.turn += 1;
       if(this.stage===3 && this.turn>=4){
@@ -1196,7 +1176,7 @@
     /** 玩家全体存活单位是否都已行动。 */
     allPlayerActed() {
       const list = this.living('player');
-      return list.length > 0 && list.every((u) => u.acted&&!this.talentSwapTargets(u).length);
+      return list.length > 0 && list.every((u) => u.acted);
     }
 
     /**
@@ -1247,9 +1227,6 @@
           y: u.y,
           hp: u.hp,
           acted: u.acted,
-          talentSwapReady:!!u.talentSwapReady,
-          talentAttacked:!!u.talentAttacked,
-          talentAttackCount:u.talentAttackCount||0,
           dead: u.dead,
           alerted: u.alerted,
           growth: MyGO.GrowthData.personal[u.id] ? MyGO.Growth.pack(u) : undefined,
@@ -1530,11 +1507,6 @@
         }
         unit.dead = !!saved.dead || unit.hp <= 0;
         unit.acted = !!saved.acted || unit.dead;
-        if(saved.talentSwapReady!==undefined&&typeof saved.talentSwapReady!=='boolean'||saved.talentAttacked!==undefined&&typeof saved.talentAttacked!=='boolean')throw Error('存档天赋行动状态无效');
-        unit.talentAttacked=!!saved.talentAttacked;
-        if(saved.talentAttackCount!==undefined&&(!Number.isSafeInteger(saved.talentAttackCount)||saved.talentAttackCount<0||unit.id!=='nina'&&saved.talentAttackCount!==0))throw Error('存档拳拳到肉计数无效');
-        unit.talentAttackCount=saved.talentAttackCount||0;
-        unit.talentSwapReady=false;
         unit.alerted = !!saved.alerted;
         MyGO.Inventory.restore(unit,saved,false);
         if (this.stage === 1 && unit.id === 'xueyue' && legacyJoined) {

@@ -67,7 +67,7 @@
     // All unit data is plain state. Give the exercise its own inventory, HP and skills.
     const copy=JSON.parse(JSON.stringify(unit));
     Object.assign(copy,cell,{hp:copy.maxHp,acted:false,dead:false,escaped:false,_walking:false,
-      facing:'up',status:{},combatArtId:null,talentSwapReady:false,talentAttacked:false,talentAttackCount:0,trainingPractice:true});
+      facing:'up',status:{},combatArtId:null,trainingPractice:true});
     copy.inventory=copy.inventory.filter(item=>item.id!==M.Shop.TICKET);
     for(const slot of copy.inventory){
       const item=M.Inventory.item(slot.id);
@@ -164,8 +164,7 @@
       if(this.settlement)return snapshot;
       return {...snapshot,training:{version:this.snapshotVersion,legacyClasses:{...this.legacyClasses},seed:this.seed,ids:this.traineeIds.slice(),turn:this.turn,
         rngState:this.rng.serialize(),units:this.units.map(unit=>({id:unit.id,x:unit.x,y:unit.y,hp:unit.hp,
-          dead:unit.dead,acted:unit.acted,alerted:unit.alerted,talentSwapReady:!!unit.talentSwapReady,
-          talentAttacked:!!unit.talentAttacked,talentAttackCount:unit.talentAttackCount||0,...M.Inventory.pack(unit)}))}};
+          dead:unit.dead,acted:unit.acted,alerted:unit.alerted,...M.Inventory.pack(unit)}))}};
     }
 
     static fromSnapshot(campaign,snapshot){
@@ -184,7 +183,7 @@
         if(!unit||ids.has(unit.id)||!Number.isInteger(state.x)||!Number.isInteger(state.y)||
           !M.Grid.inBounds(battle.map,state.x,state.y)||!Number.isFinite(M.Grid.movementCost(battle.map,unit,state.x,state.y))||
           !Number.isInteger(state.hp)||state.hp<0||typeof state.dead!=='boolean'||state.dead!==(state.hp===0)||
-          typeof state.acted!=='boolean'||typeof state.alerted!=='boolean'||!Number.isSafeInteger(state.talentAttackCount)||state.talentAttackCount<0||
+          typeof state.acted!=='boolean'||typeof state.alerted!=='boolean'||
           !Array.isArray(state.inventory)||state.classState?.id!==unit.classId&&!migrating)throw Error('训练单位存档无效。');
         ids.add(unit.id);
         const cell=M.Grid.key(state.x,state.y);
@@ -194,8 +193,7 @@
         M.Mastery.restore(unit,state.classMastery,false,retired);
         M.Inventory.restore(unit,state,false);
         if(state.hp>unit.maxHp)throw Error('训练生命值无效。');
-        Object.assign(unit,{x:state.x,y:state.y,hp:state.hp,dead:state.dead,acted:state.acted,alerted:state.alerted,
-          talentSwapReady:false,talentAttacked:!!state.talentAttacked,talentAttackCount:state.talentAttackCount});
+        Object.assign(unit,{x:state.x,y:state.y,hp:state.hp,dead:state.dead,acted:state.acted,alerted:state.alerted});
       }
       battle.turn=snapshot.turn;
       battle.rng=M.RNG.restore(snapshot.rngState);
